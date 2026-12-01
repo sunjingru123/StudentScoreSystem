@@ -185,6 +185,26 @@
 
         </el-menu-item>
 
+
+        <!-- =========================
+             贫困生管理
+             （仅指定辅导员）
+        ========================== -->
+        <el-menu-item
+          v-if="canManagePovertyCenter"
+          index="/teacher/poverty-center"
+        >
+
+          <el-icon>
+            <Files />
+          </el-icon>
+
+          <span>
+            贫困生管理
+          </span>
+
+        </el-menu-item>
+
       </el-menu>
 
     </el-aside>
@@ -262,6 +282,14 @@
         >
           <el-icon><Delete /></el-icon>
           <span>删除申请审核</span>
+        </el-menu-item>
+
+        <el-menu-item
+          v-if="canManagePovertyCenter"
+          index="/teacher/poverty-center"
+        >
+          <el-icon><Files /></el-icon>
+          <span>贫困生管理</span>
         </el-menu-item>
 
       </el-menu>
@@ -394,7 +422,8 @@ import {
   SwitchButton,
   Lock,
   Menu,
-  Medal
+  Medal,
+  Files
 } from '@element-plus/icons-vue'
 
 
@@ -421,6 +450,12 @@ const canExportAllScopes =
   ref(false)
 
 const canReviewScoreDeleteApply =
+  ref(false)
+
+/*
+ * 贫困生管理（仅指定辅导员）
+ */
+const canManagePovertyCenter =
   ref(false)
 
 
@@ -452,6 +487,26 @@ async function loadPermissions() {
     canExportAllScopes.value = false
 
     canReviewScoreDeleteApply.value = false
+
+  }
+
+
+  /*
+   * 贫困生管理权限：
+   * 独立接口，失败不影响其它菜单。
+   */
+  try {
+
+    const povertyRes =
+      await request.get('/povertyCenter/permission')
+
+    canManagePovertyCenter.value =
+      povertyRes?.data?.canManage === true ||
+      Number(povertyRes?.data?.canManage) === 1
+
+  } catch (error) {
+
+    canManagePovertyCenter.value = false
 
   }
 

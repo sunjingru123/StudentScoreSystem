@@ -626,6 +626,24 @@ const router = createRouter({
             requiresScoreDeleteAudit: true,
           },
         },
+
+        // ---------------------------------------------------
+        // 贫困生管理（仅指定辅导员可见）
+        // ---------------------------------------------------
+
+        {
+          path: 'poverty-center',
+
+          name: 'TeacherPovertyCenter',
+
+          component: () => import('@/views/teacher/PovertyCenter.vue'),
+
+          meta: {
+            title: '贫困生管理',
+
+            requiresPovertyCenter: true,
+          },
+        },
       ],
     },
   ],
@@ -672,6 +690,8 @@ const authCache = {
 
   canImportPoverty: false,
 
+  canManagePovertyCenter: false,
+
   loaded: false,
 
   pending: null,
@@ -710,6 +730,8 @@ function clearAuth() {
   authCache.canArchiveApplyAudit = false
 
   authCache.canImportPoverty = false
+
+  authCache.canManagePovertyCenter = false
 
   authCache.loaded = false
 }
@@ -786,6 +808,8 @@ async function loadAuthContext(storedUser) {
 
     let canImportPoverty = false
 
+    let canManagePovertyCenter = false
+
     try {
       const infoRes = await request.get('/user/info')
 
@@ -859,6 +883,7 @@ async function loadAuthContext(storedUser) {
       canImportPoverty =
         data.canImportPoverty === true || Number(data.canImportPoverty) === 1
     } catch (error) {
+
       console.error('获取部门权限失败：', error)
 
       departmentLeader = false
@@ -882,6 +907,19 @@ async function loadAuthContext(storedUser) {
       canArchiveApplyAudit = false
 
       canImportPoverty = false
+    }
+
+    /*
+     * 贫困生管理：仅指定辅导员可用。
+     * 单独接口，失败不影响其它权限的判定。
+     */
+    try {
+      const povertyRes = await request.get('/povertyCenter/permission')
+
+      canManagePovertyCenter =
+        povertyRes?.data?.canManage === true || Number(povertyRes?.data?.canManage) === 1
+    } catch (error) {
+      canManagePovertyCenter = false
     }
 
     // 后端未返回角色时，回退到登录时写入的本地角色。
@@ -915,6 +953,8 @@ async function loadAuthContext(storedUser) {
     authCache.canArchiveApplyAudit = canArchiveApplyAudit
 
     authCache.canImportPoverty = canImportPoverty
+
+    authCache.canManagePovertyCenter = canManagePovertyCenter
 
     authCache.loaded = true
 
@@ -1060,6 +1100,10 @@ router.beforeEach(async (to) => {
     requiresPovertyImport: to.matched.some(
       (record) => record.meta?.requiresPovertyImport === true,
     ),
+
+    requiresPovertyCenter: to.matched.some(
+      (record) => record.meta?.requiresPovertyCenter === true,
+    ),
   }
 
   const decision = decideAccess({
@@ -1091,6 +1135,8 @@ router.beforeEach(async (to) => {
       canArchiveApplyAudit: auth.canArchiveApplyAudit,
 
       canImportPoverty: auth.canImportPoverty,
+
+      canManagePovertyCenter: auth.canManagePovertyCenter,
     },
   })
 

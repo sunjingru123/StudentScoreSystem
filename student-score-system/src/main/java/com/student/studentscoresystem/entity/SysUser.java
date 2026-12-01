@@ -82,6 +82,11 @@ public class SysUser implements Serializable {
     private String className;
 
     /**
+     * 专业（贫困生管理使用，导入时写入）
+     */
+    private String major;
+
+    /**
      * 用户角色
      *
      * 数据库中不保存。
@@ -143,6 +148,18 @@ public class SysUser implements Serializable {
      * 用于比赛（个人证书）筛选与统计。
      */
     private Short povertyStatus;
+
+    /**
+     * 贫困等级
+     *
+     * 0 = 普通学生（默认）
+     * 1 = 困难
+     * 2 = 特殊困难
+     *
+     * poverty_status 仍然保持「1 = 困难学生」的口径，
+     * 既有筛选与统计不受影响。
+     */
+    private Short povertyLevel;
 
     /**
      * 当前有效登录会话 ID

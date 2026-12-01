@@ -1,0 +1,1094 @@
+<template>
+
+  <div class="poverty-center">
+
+    <el-alert
+      v-if="loaded && !canManage"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="没有访问权限"
+      description="贫困生管理仅对指定辅导员开放。"
+    />
+
+    <el-card
+      v-else
+      shadow="never"
+      class="page-card"
+    >
+
+      <template #header>
+
+        <div class="card-header">
+
+          <div class="card-title">
+            贫困生管理
+          </div>
+
+          <div class="card-subtitle">
+            困难学生名单、参加活动、获奖情况、成绩与排名（仅指定辅导员可见）
+          </div>
+
+        </div>
+
+      </template>
+
+      <el-tabs v-model="activeTab">
+
+        <!-- =================================================
+             困难学生
+        ================================================== -->
+
+        <el-tab-pane
+          label="困难学生"
+          name="students"
+        >
+
+          <div class="toolbar">
+
+            <el-input
+              v-model="studentKeyword"
+              placeholder="姓名 / 学号 / 班级"
+              clearable
+              class="search-input"
+              @keyup.enter="loadStudents"
+              @clear="loadStudents"
+            />
+
+            <el-select
+              v-model="studentLevel"
+              placeholder="全部等级"
+              clearable
+              class="level-select"
+              @change="loadStudents"
+            >
+              <el-option
+                label="全部等级"
+                :value="0"
+              />
+              <el-option
+                label="困难"
+                :value="1"
+              />
+              <el-option
+                label="特殊困难"
+                :value="2"
+              />
+            </el-select>
+
+            <el-button
+              type="primary"
+              plain
+              :loading="downloading"
+              @click="downloadTemplate('students')"
+            >
+              下载模板
+            </el-button>
+
+            <el-upload
+              action=""
+              :auto-upload="false"
+              :show-file-list="false"
+              accept=".xlsx,.xls"
+              :on-change="(file) => handleImport('students', file)"
+            >
+              <el-button
+                type="success"
+                plain
+                :loading="importing"
+              >
+                导入名单
+              </el-button>
+            </el-upload>
+
+            <el-button @click="loadStudents">
+              刷新
+            </el-button>
+
+          </div>
+
+          <el-table
+            v-loading="studentLoading"
+            :data="studentRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column
+              prop="studentNo"
+              label="学号"
+              width="140"
+            />
+            <el-table-column
+              prop="realName"
+              label="姓名"
+              width="110"
+            />
+            <el-table-column
+              prop="className"
+              label="班级"
+              width="140"
+            />
+            <el-table-column
+              prop="major"
+              label="专业"
+              min-width="180"
+            />
+            <el-table-column
+              label="贫困等级"
+              width="120"
+            >
+              <template #default="{ row }">
+
+                <el-tag
+                  :type="row.povertyLevel === 2 ? 'danger' : 'warning'"
+                  size="small"
+                >
+                  {{ row.povertyLevelText }}
+                </el-tag>
+
+              </template>
+            </el-table-column>
+          </el-table>
+
+        </el-tab-pane>
+
+
+        <!-- =================================================
+             参加活动
+        ================================================== -->
+
+        <el-tab-pane
+          label="参加活动"
+          name="activities"
+        >
+
+          <div class="toolbar">
+
+            <el-input
+              v-model="activityKeyword"
+              placeholder="姓名 / 学号 / 活动名称"
+              clearable
+              class="search-input"
+              @keyup.enter="loadActivities"
+              @clear="loadActivities"
+            />
+
+            <el-button
+              type="primary"
+              plain
+              :loading="downloading"
+              @click="downloadTemplate('activities')"
+            >
+              下载模板
+            </el-button>
+
+            <el-upload
+              action=""
+              :auto-upload="false"
+              :show-file-list="false"
+              accept=".xlsx,.xls"
+              :on-change="(file) => handleImport('activities', file)"
+            >
+              <el-button
+                type="success"
+                plain
+                :loading="importing"
+              >
+                导入活动情况
+              </el-button>
+            </el-upload>
+
+            <el-button @click="loadActivities">
+              刷新
+            </el-button>
+
+          </div>
+
+          <el-table
+            v-loading="activityLoading"
+            :data="activityRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column
+              prop="studentNo"
+              label="学号"
+              width="140"
+            />
+            <el-table-column
+              prop="realName"
+              label="姓名"
+              width="110"
+            />
+            <el-table-column
+              prop="className"
+              label="班级"
+              width="140"
+            />
+            <el-table-column
+              prop="activityName"
+              label="活动名称"
+              min-width="200"
+            />
+            <el-table-column
+              prop="activityDate"
+              label="时间"
+              width="130"
+            />
+            <el-table-column
+              prop="remark"
+              label="备注"
+              min-width="160"
+            />
+            <el-table-column
+              prop="povertyLevelText"
+              label="贫困等级"
+              width="110"
+            />
+          </el-table>
+
+        </el-tab-pane>
+
+
+        <!-- =================================================
+             获奖情况
+        ================================================== -->
+
+        <el-tab-pane
+          label="获奖情况"
+          name="awards"
+        >
+
+          <div class="toolbar">
+
+            <el-input
+              v-model="awardKeyword"
+              placeholder="姓名 / 学号 / 获奖名称"
+              clearable
+              class="search-input"
+              @keyup.enter="loadAwards"
+              @clear="loadAwards"
+            />
+
+            <el-button @click="loadAwards">
+              刷新
+            </el-button>
+
+            <span class="hint">
+              数据来源：学生个人证书申报（审核状态以申报记录为准）
+            </span>
+
+          </div>
+
+          <el-table
+            v-loading="awardLoading"
+            :data="awardRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column
+              prop="studentNo"
+              label="学号"
+              width="140"
+            />
+            <el-table-column
+              prop="realName"
+              label="姓名"
+              width="110"
+            />
+            <el-table-column
+              prop="className"
+              label="班级"
+              width="140"
+            />
+            <el-table-column
+              prop="awardName"
+              label="获奖名称"
+              min-width="220"
+            />
+            <el-table-column
+              prop="awardLevel"
+              label="级别"
+              width="110"
+            />
+            <el-table-column
+              prop="awardGrade"
+              label="等级"
+              width="110"
+            />
+            <el-table-column
+              prop="awardTime"
+              label="获奖时间"
+              width="130"
+            />
+            <el-table-column
+              prop="povertyLevelText"
+              label="贫困等级"
+              width="110"
+            />
+            <el-table-column
+              label="审核状态"
+              width="110"
+            >
+              <template #default="{ row }">
+
+                <el-tag
+                  :type="row.status === 1 ? 'success' : (row.status === 2 ? 'info' : 'warning')"
+                  size="small"
+                >
+                  {{ row.statusText }}
+                </el-tag>
+
+              </template>
+            </el-table-column>
+            <el-table-column
+              prop="score"
+              label="加分"
+              width="90"
+            />
+          </el-table>
+
+        </el-tab-pane>
+
+
+        <!-- =================================================
+             成绩与排名
+        ================================================== -->
+
+        <el-tab-pane
+          label="成绩与排名"
+          name="grades"
+        >
+
+          <div class="toolbar">
+
+            <el-select
+              v-model="gradeSemester"
+              placeholder="学期"
+              clearable
+              class="level-select"
+              @change="loadGrades"
+            >
+              <el-option
+                v-for="item in semesters"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
+            </el-select>
+
+            <el-input
+              v-model="gradeKeyword"
+              placeholder="姓名 / 学号 / 班级"
+              clearable
+              class="search-input"
+              @keyup.enter="loadGrades"
+              @clear="loadGrades"
+            />
+
+            <el-button
+              type="primary"
+              plain
+              :loading="downloading"
+              @click="downloadTemplate('grades')"
+            >
+              下载模板
+            </el-button>
+
+            <el-upload
+              action=""
+              :auto-upload="false"
+              :show-file-list="false"
+              accept=".xlsx,.xls"
+              :on-change="(file) => handleImport('grades', file)"
+            >
+              <el-button
+                type="success"
+                plain
+                :loading="importing"
+              >
+                导入成绩
+              </el-button>
+            </el-upload>
+
+            <el-button @click="loadGrades">
+              刷新
+            </el-button>
+
+          </div>
+
+          <div class="hint rank-hint">
+            排名基于「已导入的成绩」在同班级 / 同专业内计算，同分并列。
+          </div>
+
+          <el-table
+            v-loading="gradeLoading"
+            :data="gradeRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column
+              prop="studentNo"
+              label="学号"
+              width="140"
+              fixed
+            />
+            <el-table-column
+              prop="realName"
+              label="姓名"
+              width="100"
+              fixed
+            />
+            <el-table-column
+              prop="className"
+              label="班级"
+              width="130"
+            />
+            <el-table-column
+              prop="major"
+              label="专业"
+              min-width="160"
+            />
+            <el-table-column
+              prop="semester"
+              label="学期"
+              width="130"
+            />
+            <el-table-column
+              prop="studyScore"
+              label="学习成绩"
+              width="100"
+            />
+            <el-table-column
+              label="学习-班级排名"
+              width="130"
+            >
+              <template #default="{ row }">
+                {{ rankText(row.classRankStudy, row.classSizeStudy) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="学习-专业排名"
+              width="130"
+            >
+              <template #default="{ row }">
+                {{ rankText(row.majorRankStudy, row.majorSizeStudy) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              prop="comprehensiveScore"
+              label="综测成绩"
+              width="100"
+            />
+            <el-table-column
+              label="综测-班级排名"
+              width="130"
+            >
+              <template #default="{ row }">
+                {{ rankText(row.classRankComprehensive, row.classSizeComprehensive) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="综测-专业排名"
+              width="130"
+            >
+              <template #default="{ row }">
+                {{ rankText(row.majorRankComprehensive, row.majorSizeComprehensive) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              prop="povertyLevelText"
+              label="贫困等级"
+              width="110"
+            />
+          </el-table>
+
+        </el-tab-pane>
+
+      </el-tabs>
+
+    </el-card>
+
+
+    <!-- 导入结果 -->
+
+    <el-dialog
+      v-model="importVisible"
+      title="导入结果"
+      width="560px"
+    >
+
+      <p class="import-message">
+        {{ importMessage }}
+      </p>
+
+      <el-table
+        v-if="importErrors.length"
+        :data="importErrors"
+        border
+        size="small"
+        max-height="320"
+      >
+        <el-table-column
+          prop="row"
+          label="行号"
+          width="80"
+        />
+        <el-table-column
+          prop="studentNo"
+          label="学号"
+          width="140"
+        />
+        <el-table-column
+          prop="message"
+          label="原因"
+          min-width="220"
+        />
+      </el-table>
+
+      <template #footer>
+
+        <el-button
+          type="primary"
+          @click="importVisible = false"
+        >
+          知道了
+        </el-button>
+
+      </template>
+
+    </el-dialog>
+
+  </div>
+
+</template>
+
+
+<script setup>
+
+import { ref, onMounted } from 'vue'
+
+import { ElMessage } from 'element-plus'
+
+import {
+  getPovertyCenterPermission,
+  listPovertyStudents,
+  downloadPovertyStudentsTemplate,
+  importPovertyStudents,
+  listPovertyActivities,
+  downloadPovertyActivitiesTemplate,
+  importPovertyActivities,
+  listPovertyAwards,
+  listPovertyGrades,
+  listPovertyGradeSemesters,
+  downloadPovertyGradesTemplate,
+  importPovertyGrades,
+} from '@/api/povertyCenter'
+
+
+const XLSX_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+/* ---------------- 权限 ---------------- */
+
+const loaded = ref(false)
+
+const canManage = ref(false)
+
+
+/* ---------------- 状态 ---------------- */
+
+const activeTab = ref('students')
+
+const downloading = ref(false)
+
+const importing = ref(false)
+
+const importVisible = ref(false)
+
+const importMessage = ref('')
+
+const importErrors = ref([])
+
+
+/* ---------------- 困难学生 ---------------- */
+
+const studentLoading = ref(false)
+
+const studentKeyword = ref('')
+
+const studentLevel = ref(0)
+
+const studentRows = ref([])
+
+
+/* ---------------- 参加活动 ---------------- */
+
+const activityLoading = ref(false)
+
+const activityKeyword = ref('')
+
+const activityRows = ref([])
+
+
+/* ---------------- 获奖情况 ---------------- */
+
+const awardLoading = ref(false)
+
+const awardKeyword = ref('')
+
+const awardRows = ref([])
+
+
+/* ---------------- 成绩与排名 ---------------- */
+
+const gradeLoading = ref(false)
+
+const gradeKeyword = ref('')
+
+const gradeSemester = ref('')
+
+const semesters = ref([])
+
+const gradeRows = ref([])
+
+
+/* =========================================================
+ * 权限
+ * ========================================================= */
+
+async function loadPermission() {
+
+  try {
+
+    const res = await getPovertyCenterPermission()
+
+    canManage.value =
+      res?.data?.canManage === true ||
+      Number(res?.data?.canManage) === 1
+
+  } catch (error) {
+
+    console.error('获取贫困生管理权限失败：', error)
+
+    canManage.value = false
+
+  } finally {
+
+    loaded.value = true
+
+  }
+
+}
+
+
+/* =========================================================
+ * 查询
+ * ========================================================= */
+
+async function loadStudents() {
+
+  studentLoading.value = true
+
+  try {
+
+    const res = await listPovertyStudents({
+      keyword: studentKeyword.value || undefined,
+      level: studentLevel.value || undefined,
+    })
+
+    studentRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载困难学生失败')
+
+  } finally {
+
+    studentLoading.value = false
+
+  }
+
+}
+
+
+async function loadActivities() {
+
+  activityLoading.value = true
+
+  try {
+
+    const res = await listPovertyActivities({
+      keyword: activityKeyword.value || undefined,
+    })
+
+    activityRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载活动情况失败')
+
+  } finally {
+
+    activityLoading.value = false
+
+  }
+
+}
+
+
+async function loadAwards() {
+
+  awardLoading.value = true
+
+  try {
+
+    const res = await listPovertyAwards({
+      keyword: awardKeyword.value || undefined,
+    })
+
+    awardRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载获奖情况失败')
+
+  } finally {
+
+    awardLoading.value = false
+
+  }
+
+}
+
+
+async function loadSemesters() {
+
+  try {
+
+    const res = await listPovertyGradeSemesters()
+
+    semesters.value = Array.isArray(res?.data) ? res.data : []
+
+    if (!gradeSemester.value && semesters.value.length) {
+      gradeSemester.value = semesters.value[0]
+    }
+
+  } catch (error) {
+
+    semesters.value = []
+
+  }
+
+}
+
+
+async function loadGrades() {
+
+  gradeLoading.value = true
+
+  try {
+
+    const res = await listPovertyGrades({
+      semester: gradeSemester.value || undefined,
+      keyword: gradeKeyword.value || undefined,
+    })
+
+    gradeRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载成绩失败')
+
+  } finally {
+
+    gradeLoading.value = false
+
+  }
+
+}
+
+
+/* =========================================================
+ * 模板下载
+ * ========================================================= */
+
+const templateApi = {
+  students: downloadPovertyStudentsTemplate,
+  activities: downloadPovertyActivitiesTemplate,
+  grades: downloadPovertyGradesTemplate,
+}
+
+const templateNames = {
+  students: '困难学生名单导入模板.xlsx',
+  activities: '贫困生参加活动情况模板.xlsx',
+  grades: '学生成绩导入模板.xlsx',
+}
+
+
+async function downloadTemplate(kind) {
+
+  downloading.value = true
+
+  try {
+
+    const response = await templateApi[kind]()
+
+    /* 后端出错时返回 JSON，需要提示真实原因 */
+    if (
+      response instanceof Blob &&
+      (response.type || '').includes('json')
+    ) {
+
+      let message = '下载模板失败'
+
+      try {
+
+        const data = JSON.parse(await response.text())
+
+        message = data?.message || message
+
+      } catch (e) {
+
+        // 保持默认提示
+
+      }
+
+      ElMessage.error(message)
+
+      return
+
+    }
+
+    const blob = new Blob(
+      [response?.data || response],
+      { type: XLSX_MIME }
+    )
+
+    const url = window.URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+
+    link.href = url
+
+    link.download = templateNames[kind]
+
+    document.body.appendChild(link)
+
+    link.click()
+
+    document.body.removeChild(link)
+
+    window.URL.revokeObjectURL(url)
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '下载模板失败')
+
+  } finally {
+
+    downloading.value = false
+
+  }
+
+}
+
+
+/* =========================================================
+ * 导入
+ * ========================================================= */
+
+const importApi = {
+  students: importPovertyStudents,
+  activities: importPovertyActivities,
+  grades: importPovertyGrades,
+}
+
+
+async function handleImport(kind, file) {
+
+  if (!file || !file.raw) {
+    return
+  }
+
+  importing.value = true
+
+  try {
+
+    const formData = new FormData()
+
+    formData.append('file', file.raw)
+
+    const res = await importApi[kind](formData)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '导入失败')
+
+      return
+
+    }
+
+    const data = res?.data || {}
+
+    importMessage.value = data.message || '导入完成'
+
+    importErrors.value = Array.isArray(data.errors) ? data.errors : []
+
+    importVisible.value = true
+
+    ElMessage.success(importMessage.value)
+
+    await refresh(kind)
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '导入失败'
+    )
+
+  } finally {
+
+    importing.value = false
+
+  }
+
+}
+
+
+async function refresh(kind) {
+
+  if (kind === 'students') {
+    await loadStudents()
+
+  } else if (kind === 'activities') {
+    await loadActivities()
+
+  } else if (kind === 'grades') {
+    await loadSemesters()
+    await loadGrades()
+  }
+
+  await loadAwards()
+
+}
+
+
+/* =========================================================
+ * 工具
+ * ========================================================= */
+
+function rankText(rank, size) {
+
+  if (rank === null || rank === undefined) {
+    return '-'
+  }
+
+  return size ? rank + ' / ' + size : String(rank)
+}
+
+
+/* =========================================================
+ * 生命周期
+ * ========================================================= */
+
+onMounted(async () => {
+
+  await loadPermission()
+
+  if (!canManage.value) {
+    return
+  }
+
+  await Promise.all([
+    loadStudents(),
+    loadActivities(),
+    loadAwards(),
+    loadSemesters(),
+  ])
+
+  await loadGrades()
+
+})
+
+</script>
+
+
+<style scoped>
+
+.poverty-center {
+  padding: 16px;
+}
+
+.page-card {
+  border-radius: 10px;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.card-subtitle {
+  font-size: 13px;
+  color: #909399;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.search-input {
+  width: 220px;
+}
+
+.level-select {
+  width: 150px;
+}
+
+.hint {
+  font-size: 12px;
+  color: #909399;
+}
+
+.rank-hint {
+  margin-bottom: 10px;
+}
+
+.import-message {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #303133;
+}
+
+@media (max-width: 820px) {
+
+  .poverty-center {
+    padding: 10px;
+  }
+
+  .search-input,
+  .level-select {
+    width: 100%;
+  }
+
+}
+
+</style>

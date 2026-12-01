@@ -402,6 +402,26 @@ export function decideAccess({
   }
 
 
+  /* ---------- 贫困生管理（仅指定辅导员） ---------- */
+
+  if (flags.requiresPovertyCenter) {
+
+    if (!permissions.canManagePovertyCenter) {
+
+      return {
+
+        action: 'redirect',
+
+        path: area,
+
+        warning: '只有负责贫困生管理的辅导员可以访问',
+
+      }
+
+    }
+
+  }
+
   /* ---------- 学生端：档案部审核部门加减分申报（档案部部长 / 副部长） ---------- */
 
   if (flags.requiresArchiveApplyAudit) {
