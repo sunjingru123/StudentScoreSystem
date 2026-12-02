@@ -9,8 +9,11 @@ import com.student.studentscoresystem.vo.PovertyGradeRankVO;
 import com.student.studentscoresystem.vo.PovertyStudentVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -120,15 +123,75 @@ public class PovertyCenterController {
     @PostMapping("/students/import")
     public Result<Map<String, Object>> importStudents(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(
+                    value = "mode",
+                    required = false,
+                    defaultValue = "replace"
+            ) String mode,
             HttpServletRequest request
     ) {
+
+        boolean replace = !"append".equalsIgnoreCase(
+                mode == null ? "" : mode.trim()
+        );
 
         return runImport(
                 () -> povertyCenterService.importStudents(
                         currentUserId(request),
-                        file
+                        file,
+                        replace
                 )
         );
+    }
+
+    /**
+     * 修改单个学生的困难级别
+     */
+    @PutMapping("/students/{studentId}/level")
+    public Result<Map<String, Object>> updateStudentLevel(
+            @PathVariable("studentId") Long studentId,
+            @RequestParam("level") Integer level,
+            HttpServletRequest request
+    ) {
+
+        try {
+
+            return Result.success(
+                    povertyCenterService.updateStudentLevel(
+                            currentUserId(request),
+                            studentId,
+                            level
+                    )
+            );
+
+        } catch (IllegalArgumentException | SecurityException e) {
+
+            return Result.fail(e.getMessage());
+        }
+    }
+
+    /**
+     * 从困难学生名单中移除单个学生
+     */
+    @DeleteMapping("/students/{studentId}")
+    public Result<Map<String, Object>> removeStudent(
+            @PathVariable("studentId") Long studentId,
+            HttpServletRequest request
+    ) {
+
+        try {
+
+            return Result.success(
+                    povertyCenterService.removeStudent(
+                            currentUserId(request),
+                            studentId
+                    )
+            );
+
+        } catch (IllegalArgumentException | SecurityException e) {
+
+            return Result.fail(e.getMessage());
+        }
     }
 
     /* =========================================================

@@ -34,6 +34,18 @@ export function importPovertyStudents(formData) {
   })
 }
 
+/* 修改单个学生的困难级别：level = 1 困难，2 特殊困难 */
+export function updatePovertyStudentLevel(studentId, level) {
+  return request.put(`/povertyCenter/students/${studentId}/level`, null, {
+    params: { level },
+  })
+}
+
+/* 从困难学生名单中移除单个学生 */
+export function removePovertyStudent(studentId) {
+  return request.delete(`/povertyCenter/students/${studentId}`)
+}
+
 /* ---------------- 参加活动情况 ---------------- */
 
 export function listPovertyActivities(params) {

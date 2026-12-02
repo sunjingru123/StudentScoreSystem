@@ -76,6 +76,18 @@
               />
             </el-select>
 
+            <el-radio-group
+              v-model="studentImportMode"
+              size="small"
+            >
+              <el-radio-button value="replace">
+                覆盖名单
+              </el-radio-button>
+              <el-radio-button value="append">
+                仅追加
+              </el-radio-button>
+            </el-radio-group>
+
             <el-button
               type="primary"
               plain
@@ -105,6 +117,11 @@
               刷新
             </el-button>
 
+          </div>
+
+          <div class="hint">
+            覆盖名单：以本次表格为准，表中没有的原困难学生会被取消困难标记；
+            仅追加：只新增 / 修正，不清空原名单。
           </div>
 
           <el-table
@@ -146,6 +163,57 @@
                 >
                   {{ row.povertyLevelText }}
                 </el-tag>
+
+              </template>
+            </el-table-column>
+
+            <el-table-column
+              label="操作"
+              width="200"
+              fixed="right"
+            >
+              <template #default="{ row }">
+
+                <el-dropdown
+                  trigger="click"
+                  @command="(level) => handleLevelChange(row, level)"
+                >
+
+                  <el-button
+                    size="small"
+                    type="primary"
+                    plain
+                  >
+                    改等级
+                  </el-button>
+
+                  <template #dropdown>
+
+                    <el-dropdown-menu>
+
+                      <el-dropdown-item :command="1">
+                        困难
+                      </el-dropdown-item>
+
+                      <el-dropdown-item :command="2">
+                        特殊困难
+                      </el-dropdown-item>
+
+                    </el-dropdown-menu>
+
+                  </template>
+
+                </el-dropdown>
+
+                <el-button
+                  size="small"
+                  type="danger"
+                  plain
+                  style="margin-left: 8px"
+                  @click="handleRemove(row)"
+                >
+                  删除
+                </el-button>
 
               </template>
             </el-table-column>
@@ -573,13 +641,15 @@
 
 import { ref, onMounted } from 'vue'
 
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 import {
   getPovertyCenterPermission,
   listPovertyStudents,
   downloadPovertyStudentsTemplate,
   importPovertyStudents,
+  updatePovertyStudentLevel,
+  removePovertyStudent,
   listPovertyActivities,
   downloadPovertyActivitiesTemplate,
   importPovertyActivities,
@@ -626,6 +696,9 @@ const studentKeyword = ref('')
 const studentLevel = ref(0)
 
 const studentRows = ref([])
+
+/* 困难学生导入模式：replace = 覆盖名单，append = 仅追加 */
+const studentImportMode = ref('replace')
 
 
 /* ---------------- 参加活动 ---------------- */
@@ -917,6 +990,28 @@ async function handleImport(kind, file) {
     return
   }
 
+  if (kind === 'students' && studentImportMode.value === 'replace') {
+
+    try {
+
+      await ElMessageBox.confirm(
+        '本次导入将覆盖现有困难学生名单：表中未出现的原困难学生会取消困难标记。确认继续？',
+        '覆盖导入确认',
+        {
+          type: 'warning',
+          confirmButtonText: '确认覆盖',
+          cancelButtonText: '取消',
+        }
+      )
+
+    } catch (error) {
+
+      return
+
+    }
+
+  }
+
   importing.value = true
 
   try {
@@ -924,6 +1019,10 @@ async function handleImport(kind, file) {
     const formData = new FormData()
 
     formData.append('file', file.raw)
+
+    if (kind === 'students') {
+      formData.append('mode', studentImportMode.value)
+    }
 
     const res = await importApi[kind](formData)
 
@@ -958,6 +1057,106 @@ async function handleImport(kind, file) {
   } finally {
 
     importing.value = false
+
+  }
+
+}
+
+
+/* =========================================================
+ * 单个贫困生：改等级 / 删除
+ * ========================================================= */
+
+async function handleLevelChange(row, level) {
+
+  if (!row || !level) {
+    return
+  }
+
+  if (row.povertyLevel === level) {
+
+    ElMessage.info('该学生已是此困难等级')
+
+    return
+
+  }
+
+  try {
+
+    const res = await updatePovertyStudentLevel(row.studentId, level)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '修改困难等级失败')
+
+      return
+
+    }
+
+    ElMessage.success(res?.data?.message || '困难等级已更新')
+
+    await loadStudents()
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '修改困难等级失败'
+    )
+
+  }
+
+}
+
+
+async function handleRemove(row) {
+
+  if (!row) {
+    return
+  }
+
+  try {
+
+    await ElMessageBox.confirm(
+      `确定将「${row.realName}（${row.studentNo}）」从困难学生名单中移除吗？移除后不再显示为困难学生，历史活动与成绩记录会保留。`,
+      '移除困难学生',
+      {
+        type: 'warning',
+        confirmButtonText: '确定移除',
+        cancelButtonText: '取消',
+      }
+    )
+
+  } catch (error) {
+
+    return
+
+  }
+
+  try {
+
+    const res = await removePovertyStudent(row.studentId)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '移除失败')
+
+      return
+
+    }
+
+    ElMessage.success(res?.data?.message || '已移除')
+
+    await refresh('students')
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '移除失败'
+    )
 
   }
 

@@ -34,6 +34,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -148,15 +149,125 @@ class PovertyCenterServiceTest {
                                         "2", "张二", "20240002", "女",
                                         "计算机科学与技术", "2025级1班", "特殊困难"
                                 }
-                        )
+                        ),
+                        true
                 );
 
         assertEquals(2, result.get("successCount"));
         assertEquals(0, result.get("failCount"));
         assertEquals(1, result.get("hardCount"));
         assertEquals(1, result.get("specialCount"));
+        assertEquals("replace", result.get("mode"));
 
         verify(sysUserMapper, times(2)).update(any(), any());
+    }
+
+    @Test
+    void importStudentsReplaceModeClearsStudentsNotInList() {
+
+        SysUser removed = student(999L, "20240009", "张九");
+
+        when(sysUserMapper.selectList(
+                ArgumentMatchers.<Wrapper<SysUser>>any()
+        )).thenReturn(List.of(removed));
+
+        Map<String, Object> result =
+                service.importStudents(
+                        USER_ID,
+                        excel(
+                                new String[]{"姓名", "学号", "原认定等级"},
+                                new String[]{"张一", "20240001", "困难"}
+                        ),
+                        true
+                );
+
+        assertEquals(1, result.get("successCount"));
+        assertEquals(1, result.get("clearedCount"));
+
+        /* 1 次写入本次名单 + 1 次取消名单外学生 */
+        verify(sysUserMapper, times(2)).update(any(), any());
+    }
+
+    @Test
+    void importStudentsAppendModeKeepsOthers() {
+
+        SysUser kept = student(999L, "20240009", "张九");
+
+        when(sysUserMapper.selectList(
+                ArgumentMatchers.<Wrapper<SysUser>>any()
+        )).thenReturn(List.of(kept));
+
+        Map<String, Object> result =
+                service.importStudents(
+                        USER_ID,
+                        excel(
+                                new String[]{"姓名", "学号", "原认定等级"},
+                                new String[]{"张一", "20240001", "困难"}
+                        ),
+                        false
+                );
+
+        assertEquals(1, result.get("successCount"));
+        assertEquals(0, result.get("clearedCount"));
+        assertEquals("append", result.get("mode"));
+
+        verify(sysUserMapper, times(1)).update(any(), any());
+    }
+
+    @Test
+    void updateStudentLevelChangesLevel() {
+
+        when(sysUserMapper.selectById(201L))
+                .thenReturn(student(201L, "20240001", "张一"));
+
+        Map<String, Object> result =
+                service.updateStudentLevel(USER_ID, 201L, 2);
+
+        assertEquals(2, result.get("povertyLevel"));
+        assertEquals("特殊困难", result.get("povertyLevelText"));
+
+        verify(sysUserMapper).update(any(), any());
+    }
+
+    @Test
+    void updateStudentLevelRejectsIllegalLevel() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.updateStudentLevel(USER_ID, 201L, 3)
+        );
+    }
+
+    @Test
+    void removeStudentClearsPovertyFlag() {
+
+        when(sysUserMapper.selectById(201L))
+                .thenReturn(student(201L, "20240001", "张一"));
+
+        Map<String, Object> result =
+                service.removeStudent(USER_ID, 201L);
+
+        assertTrue(
+                String.valueOf(result.get("message"))
+                        .contains("已从困难学生名单中移除")
+        );
+
+        verify(sysUserMapper).update(any(), any());
+    }
+
+    @Test
+    void removeStudentRejectsStudentNotInList() {
+
+        SysUser normal = student(201L, "20240001", "张一");
+
+        normal.setPovertyStatus((short) 0);
+
+        when(sysUserMapper.selectById(201L)).thenReturn(normal);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeStudent(USER_ID, 201L)
+        );
     }
 
     @Test
@@ -168,7 +279,8 @@ class PovertyCenterServiceTest {
                         excel(
                                 new String[]{"姓名", "学号", "原认定等级"},
                                 new String[]{"张三", "20240001", "困难"}
-                        )
+                        ),
+                        true
                 );
 
         assertEquals(0, result.get("successCount"));

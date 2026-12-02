@@ -141,7 +141,8 @@ public class PovertyCenterService {
                         "1. 学号、姓名必须与系统一致，两者对不上的行会被拦截；",
                         "2.「原认定等级」填写：困难 / 特殊困难；",
                         "3. 专业、班级仅用于核对，不影响识别；",
-                        "4. 重复导入会按最新名单覆盖等级，不会重复建档。"
+                        "4. 默认是「覆盖」导入：以本次名单为准，原名单中本次未出现的学生会取消困难标记；",
+                        "5. 只想新增/修正、不清空原名单时，在上传处选择「仅追加」。"
                 }
         );
     }
@@ -193,7 +194,8 @@ public class PovertyCenterService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importStudents(
             Long userId,
-            MultipartFile file
+            MultipartFile file,
+            boolean replace
     ) {
 
         permissionService.requireManager(userId);
@@ -201,6 +203,8 @@ public class PovertyCenterService {
         List<Map<String, String>> rows = readRows(file);
 
         List<Map<String, Object>> errors = new ArrayList<>();
+
+        Set<Long> importedIds = new HashSet<>();
 
         int success = 0;
 
@@ -257,6 +261,8 @@ public class PovertyCenterService {
 
             sysUserMapper.update(null, update);
 
+            importedIds.add(student.getId());
+
             success++;
 
             if (level == LEVEL_SPECIAL) {
@@ -272,17 +278,184 @@ public class PovertyCenterService {
 
         Map<String, Object> result = new LinkedHashMap<>();
 
+        /*
+         * 覆盖模式：
+         * 以本次名单为准，原有但本次名单里没有（或学号姓名对不上）的学生
+         * 会取消困难标记。一条都没导入成功时不做清零，避免误操作。
+         */
+        int cleared = 0;
+
+        if (replace && success > 0) {
+
+            cleared = clearStudentsNotInList(importedIds);
+        }
+
         result.put("totalCount", rows.size());
         result.put("successCount", success);
         result.put("failCount", errors.size());
         result.put("hardCount", hard);
         result.put("specialCount", special);
+        result.put("clearedCount", cleared);
+        result.put("mode", replace ? "replace" : "append");
         result.put("errors", errors);
         result.put(
                 "message",
                 "困难学生名单导入完成：成功 " + success
                         + " 条（困难 " + hard + "，特殊困难 " + special
                         + "），失败 " + errors.size() + " 条"
+                        + (replace
+                        ? "，已取消名单外学生 " + cleared + " 人"
+                        : "")
+        );
+
+        return result;
+    }
+
+    /**
+     * 覆盖模式：取消不在本次名单中的困难学生标记
+     */
+    private int clearStudentsNotInList(Set<Long> importedIds) {
+
+        List<SysUser> current = sysUserMapper.selectList(
+                new LambdaQueryWrapper<SysUser>()
+                        .eq(SysUser::getPovertyStatus, (short) 1)
+                        .eq(SysUser::getDeleted, (short) 0)
+        );
+
+        if (current == null || current.isEmpty()) {
+            return 0;
+        }
+
+        int cleared = 0;
+
+        for (SysUser user : current) {
+
+            if (user.getId() == null || importedIds.contains(user.getId())) {
+                continue;
+            }
+
+            sysUserMapper.update(
+                    null,
+                    new LambdaUpdateWrapper<SysUser>()
+                            .eq(SysUser::getId, user.getId())
+                            .set(SysUser::getPovertyStatus, (short) 0)
+                            .set(SysUser::getPovertyLevel, (short) 0)
+                            .set(SysUser::getUpdateTime, LocalDateTime.now())
+            );
+
+            cleared++;
+        }
+
+        return cleared;
+    }
+
+    /* =========================================================
+     * 单个贫困生的修改 / 移除
+     * ========================================================= */
+
+    /**
+     * 修改单个学生的困难级别
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> updateStudentLevel(
+            Long userId,
+            Long studentId,
+            Integer level
+    ) {
+
+        permissionService.requireManager(userId);
+
+        if (studentId == null) {
+
+            throw new IllegalArgumentException("缺少学生 ID");
+        }
+
+        if (level == null
+                || (level != LEVEL_HARD && level != LEVEL_SPECIAL)) {
+
+            throw new IllegalArgumentException(
+                    "困难级别只能是困难或特殊困难"
+            );
+        }
+
+        SysUser student = sysUserMapper.selectById(studentId);
+
+        if (student == null) {
+
+            throw new IllegalArgumentException("学生不存在");
+        }
+
+        sysUserMapper.update(
+                null,
+                new LambdaUpdateWrapper<SysUser>()
+                        .eq(SysUser::getId, studentId)
+                        .set(SysUser::getPovertyStatus, (short) 1)
+                        .set(SysUser::getPovertyLevel, level.shortValue())
+                        .set(SysUser::getUpdateTime, LocalDateTime.now())
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("studentId", studentId);
+        result.put("studentNo", student.getStudentNo());
+        result.put("realName", student.getRealName());
+        result.put("povertyLevel", level);
+        result.put("povertyLevelText", levelText(level));
+        result.put(
+                "message",
+                student.getRealName() + " 已设为「" + levelText(level) + "」"
+        );
+
+        return result;
+    }
+
+    /**
+     * 从困难学生名单中移除单个学生
+     *
+     * 只取消困难标记，不删除历史活动与成绩记录。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> removeStudent(
+            Long userId,
+            Long studentId
+    ) {
+
+        permissionService.requireManager(userId);
+
+        if (studentId == null) {
+
+            throw new IllegalArgumentException("缺少学生 ID");
+        }
+
+        SysUser student = sysUserMapper.selectById(studentId);
+
+        if (student == null) {
+
+            throw new IllegalArgumentException("学生不存在");
+        }
+
+        if (!Short.valueOf((short) 1).equals(student.getPovertyStatus())) {
+
+            throw new IllegalArgumentException("该学生不在困难学生名单中");
+        }
+
+        sysUserMapper.update(
+                null,
+                new LambdaUpdateWrapper<SysUser>()
+                        .eq(SysUser::getId, studentId)
+                        .set(SysUser::getPovertyStatus, (short) 0)
+                        .set(SysUser::getPovertyLevel, (short) 0)
+                        .set(SysUser::getUpdateTime, LocalDateTime.now())
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("studentId", studentId);
+        result.put("studentNo", student.getStudentNo());
+        result.put("realName", student.getRealName());
+        result.put(
+                "message",
+                student.getRealName() + " 已从困难学生名单中移除"
         );
 
         return result;
