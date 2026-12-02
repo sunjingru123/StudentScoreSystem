@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -254,6 +255,89 @@ class PovertyCenterServiceTest {
         assertEquals("2025-2026-1", saved.getSemester());
         assertEquals(0, new BigDecimal("88.5").compareTo(saved.getStudyScore()));
         assertEquals(0, new BigDecimal("92").compareTo(saved.getComprehensiveScore()));
+    }
+
+    @Test
+    void importGradesSavesImportedRanks() {
+
+        service.importGrades(
+                USER_ID,
+                excel(
+                        new String[]{
+                                "学号", "姓名", "班级", "专业", "学期",
+                                "学习成绩", "学习-班级排名", "学习-专业排名",
+                                "综测成绩", "综测-班级排名", "综测-专业排名"
+                        },
+                        new String[]{
+                                "20240001", "张一", "2025级1班",
+                                "计算机科学与技术", "2025-2026-1",
+                                "88.5", "3/42", "5",
+                                "92", "8", "12/180"
+                        }
+                )
+        );
+
+        ArgumentCaptor<PovertyGrade> captor =
+                ArgumentCaptor.forClass(PovertyGrade.class);
+
+        verify(gradeMapper).insert(captor.capture());
+
+        PovertyGrade saved = captor.getValue();
+
+        assertEquals(3, saved.getClassRankStudy());
+        assertEquals(42, saved.getClassSizeStudy());
+        assertEquals(5, saved.getMajorRankStudy());
+        assertNull(saved.getMajorSizeStudy());
+        assertEquals(8, saved.getClassRankComprehensive());
+        assertEquals(12, saved.getMajorRankComprehensive());
+        assertEquals(180, saved.getMajorSizeComprehensive());
+    }
+
+    @Test
+    void listGradesPrefersImportedRanksOverCalculated() {
+
+        PovertyGrade first = grade(
+                1L, "20240001", "张一",
+                "2025级1班", "计算机科学与技术",
+                "70", "60"
+        );
+
+        first.setClassRankStudy(9);
+        first.setClassSizeStudy(50);
+
+        PovertyGrade second = grade(
+                2L, "20240002", "张二",
+                "2025级1班", "计算机科学与技术",
+                "90", "95"
+        );
+
+        when(gradeMapper.selectList(
+                ArgumentMatchers.<Wrapper<PovertyGrade>>any()
+        )).thenReturn(List.of(first, second));
+
+        when(sysUserMapper.selectList(
+                ArgumentMatchers.<Wrapper<SysUser>>any()
+        )).thenReturn(List.of(
+                student(STUDENT_A_ID, "20240001", "张一"),
+                student(STUDENT_B_ID, "20240002", "张二")
+        ));
+
+        List<PovertyGradeRankVO> list =
+                service.listGrades(USER_ID, "2025-2026-1", null);
+
+        assertEquals(2, list.size());
+
+        PovertyGradeRankVO firstRow = list.stream()
+                .filter(item -> "20240001".equals(item.getStudentNo()))
+                .findFirst()
+                .orElseThrow();
+
+        /* 导入的 9/50 优先于系统计算的 2/2 */
+        assertEquals(9, firstRow.getClassRankStudy());
+        assertEquals(50, firstRow.getClassSizeStudy());
+
+        /* 未导入的排名仍然由系统计算 */
+        assertEquals(2, firstRow.getClassRankComprehensive());
     }
 
     @Test

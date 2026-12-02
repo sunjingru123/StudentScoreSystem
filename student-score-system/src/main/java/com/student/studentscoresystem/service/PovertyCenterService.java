@@ -90,6 +90,12 @@ public class PovertyCenterService {
     private static final Pattern DATE_PATTERN =
             Pattern.compile("(\\d{4})\\D{0,2}(\\d{1,2})\\D{0,2}(\\d{1,2})");
 
+    /**
+     * 排名写法：3 或 3/42
+     */
+    private static final Pattern RANK_PATTERN =
+            Pattern.compile("(\\d+)\\s*[/／]\\s*(\\d+)");
+
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final SysUserMapper sysUserMapper;
@@ -164,14 +170,18 @@ public class PovertyCenterService {
         return buildWorkbook(
                 "学生成绩",
                 new String[]{
-                        "学号", "姓名", "班级", "专业", "学期", "学习成绩", "综测成绩"
+                        "学号", "姓名", "班级", "专业", "学期",
+                        "学习成绩", "学习-班级排名", "学习-专业排名",
+                        "综测成绩", "综测-班级排名", "综测-专业排名"
                 },
-                new int[]{18, 14, 16, 26, 16, 12, 12},
+                new int[]{18, 14, 16, 26, 16, 12, 15, 15, 12, 15, 15},
                 new String[]{
-                        "1. 排名在「已导入成绩」范围内计算，建议一次导入整个班级 / 专业；",
-                        "2.「学期」不填时归入「未指定学期」；",
-                        "3. 学习成绩、综测成绩至少填写一项，可填小数；",
-                        "4. 同一学号 + 同一学期重复导入会覆盖更新。"
+                        "1.「学习成绩 / 综测成绩」填写分数（可小数）；",
+                        "2. 排名四列均可不填：不填时系统按已导入成绩自动计算；",
+                        "3. 排名可直接写名次（如 3），也可写「名次/总人数」（如 3/42）；",
+                        "4. 若填写了排名，则优先使用导入的排名（以学院官方排名为准）；",
+                        "5.「学期」不填时归入「未指定学期」；",
+                        "6. 同一学号 + 同一学期重复导入会覆盖更新。"
                 }
         );
     }
@@ -474,6 +484,14 @@ public class PovertyCenterService {
             BigDecimal comprehensiveScore =
                     parseScore(value(row, "comprehensiveScore"));
 
+            /* 学院成绩表里自带的排名（可选） */
+            String rankStudyClassText = value(row, "classRankStudy");
+            String rankStudyMajorText = value(row, "majorRankStudy");
+            String rankComprehensiveClassText =
+                    value(row, "classRankComprehensive");
+            String rankComprehensiveMajorText =
+                    value(row, "majorRankComprehensive");
+
             if (studyScore == null && comprehensiveScore == null) {
 
                 addError(errors, row, "学习成绩和综测成绩至少填写一项");
@@ -521,6 +539,22 @@ public class PovertyCenterService {
                 entity.setSemester(semester);
                 entity.setStudyScore(studyScore);
                 entity.setComprehensiveScore(comprehensiveScore);
+                entity.setClassRankStudy(parseRank(rankStudyClassText));
+                entity.setClassSizeStudy(parseRankSize(rankStudyClassText));
+                entity.setMajorRankStudy(parseRank(rankStudyMajorText));
+                entity.setMajorSizeStudy(parseRankSize(rankStudyMajorText));
+                entity.setClassRankComprehensive(
+                        parseRank(rankComprehensiveClassText)
+                );
+                entity.setClassSizeComprehensive(
+                        parseRankSize(rankComprehensiveClassText)
+                );
+                entity.setMajorRankComprehensive(
+                        parseRank(rankComprehensiveMajorText)
+                );
+                entity.setMajorSizeComprehensive(
+                        parseRankSize(rankComprehensiveMajorText)
+                );
                 entity.setImporterId(userId);
                 entity.setCreateTime(now);
 
@@ -537,6 +571,22 @@ public class PovertyCenterService {
                 exist.setMajor(major);
                 exist.setStudyScore(studyScore);
                 exist.setComprehensiveScore(comprehensiveScore);
+                exist.setClassRankStudy(parseRank(rankStudyClassText));
+                exist.setClassSizeStudy(parseRankSize(rankStudyClassText));
+                exist.setMajorRankStudy(parseRank(rankStudyMajorText));
+                exist.setMajorSizeStudy(parseRankSize(rankStudyMajorText));
+                exist.setClassRankComprehensive(
+                        parseRank(rankComprehensiveClassText)
+                );
+                exist.setClassSizeComprehensive(
+                        parseRankSize(rankComprehensiveClassText)
+                );
+                exist.setMajorRankComprehensive(
+                        parseRank(rankComprehensiveMajorText)
+                );
+                exist.setMajorSizeComprehensive(
+                        parseRankSize(rankComprehensiveMajorText)
+                );
                 exist.setImporterId(userId);
 
                 if (gradeMapper.updateById(exist) > 0) {
@@ -923,21 +973,54 @@ public class PovertyCenterService {
             vo.setStudyScore(row.getStudyScore());
             vo.setComprehensiveScore(row.getComprehensiveScore());
 
-            vo.setClassRankStudy(classRankStudy.get(row.getId()));
-            vo.setClassSizeStudy(classSizeStudy.get(row.getId()));
+            /* 导入时自带的排名优先，未填写才用系统计算的排名 */
+            vo.setClassRankStudy(
+                    firstNonNull(
+                            row.getClassRankStudy(),
+                            classRankStudy.get(row.getId())
+                    )
+            );
+            vo.setClassSizeStudy(
+                    firstNonNull(
+                            row.getClassSizeStudy(),
+                            classSizeStudy.get(row.getId())
+                    )
+            );
             vo.setClassRankComprehensive(
-                    classRankComprehensive.get(row.getId())
+                    firstNonNull(
+                            row.getClassRankComprehensive(),
+                            classRankComprehensive.get(row.getId())
+                    )
             );
             vo.setClassSizeComprehensive(
-                    classSizeComprehensive.get(row.getId())
+                    firstNonNull(
+                            row.getClassSizeComprehensive(),
+                            classSizeComprehensive.get(row.getId())
+                    )
             );
-            vo.setMajorRankStudy(majorRankStudy.get(row.getId()));
-            vo.setMajorSizeStudy(majorSizeStudy.get(row.getId()));
+            vo.setMajorRankStudy(
+                    firstNonNull(
+                            row.getMajorRankStudy(),
+                            majorRankStudy.get(row.getId())
+                    )
+            );
+            vo.setMajorSizeStudy(
+                    firstNonNull(
+                            row.getMajorSizeStudy(),
+                            majorSizeStudy.get(row.getId())
+                    )
+            );
             vo.setMajorRankComprehensive(
-                    majorRankComprehensive.get(row.getId())
+                    firstNonNull(
+                            row.getMajorRankComprehensive(),
+                            majorRankComprehensive.get(row.getId())
+                    )
             );
             vo.setMajorSizeComprehensive(
-                    majorSizeComprehensive.get(row.getId())
+                    firstNonNull(
+                            row.getMajorSizeComprehensive(),
+                            majorSizeComprehensive.get(row.getId())
+                    )
             );
 
             vo.setPovertyLevelText(
@@ -1304,6 +1387,10 @@ public class PovertyCenterService {
             return "gender";
         }
 
+        if (value.contains("排名")) {
+            return rankKey(value);
+        }
+
         if (value.contains("等级")) {
             return "level";
         }
@@ -1336,6 +1423,35 @@ public class PovertyCenterService {
         }
 
         return null;
+    }
+
+    /**
+     * 排名列：区分 班级 / 专业 与 学习 / 综测
+     */
+    private String rankKey(String header) {
+
+        boolean comprehensive = header.contains("综测")
+                || header.contains("综合测评")
+                || header.contains("综合素质");
+
+        if (header.contains("班级") || header.contains("班排")) {
+
+            return comprehensive
+                    ? "classRankComprehensive"
+                    : "classRankStudy";
+        }
+
+        if (header.contains("专业")) {
+
+            return comprehensive
+                    ? "majorRankComprehensive"
+                    : "majorRankStudy";
+        }
+
+        /* 未注明范围的排名，按班级排名处理 */
+        return comprehensive
+                ? "classRankComprehensive"
+                : "classRankStudy";
     }
 
     /* =========================================================
@@ -1462,6 +1578,71 @@ public class PovertyCenterService {
 
             return null;
         }
+    }
+
+    /**
+     * 解析排名：3 或 3/42
+     */
+    private Integer parseRank(String text) {
+
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+
+        String value = text.trim();
+
+        Matcher matcher = RANK_PATTERN.matcher(value);
+
+        if (matcher.find()) {
+
+            try {
+
+                return Integer.valueOf(matcher.group(1));
+
+            } catch (Exception e) {
+
+                return null;
+            }
+        }
+
+        try {
+
+            return Integer.valueOf(value);
+
+        } catch (Exception e) {
+
+            return null;
+        }
+    }
+
+    /**
+     * 解析排名里的总人数（仅 3/42 这种写法有值）
+     */
+    private Integer parseRankSize(String text) {
+
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+
+        Matcher matcher = RANK_PATTERN.matcher(text.trim());
+
+        if (!matcher.find()) {
+            return null;
+        }
+
+        try {
+
+            return Integer.valueOf(matcher.group(2));
+
+        } catch (Exception e) {
+
+            return null;
+        }
+    }
+
+    private Integer firstNonNull(Integer value, Integer fallback) {
+
+        return value != null ? value : fallback;
     }
 
     private String checkScore(

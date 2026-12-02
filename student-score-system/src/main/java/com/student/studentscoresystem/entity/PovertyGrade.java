@@ -42,6 +42,27 @@ public class PovertyGrade implements Serializable {
 
     private BigDecimal comprehensiveScore;
 
+    /**
+     * 导入时自带的排名（可选，可空）
+     *
+     * 为空时由系统按已导入成绩自动计算。
+     */
+    private Integer classRankStudy;
+
+    private Integer classSizeStudy;
+
+    private Integer majorRankStudy;
+
+    private Integer majorSizeStudy;
+
+    private Integer classRankComprehensive;
+
+    private Integer classSizeComprehensive;
+
+    private Integer majorRankComprehensive;
+
+    private Integer majorSizeComprehensive;
+
     private Long importerId;
 
     private LocalDateTime createTime;

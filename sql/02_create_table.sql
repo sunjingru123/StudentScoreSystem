@@ -1214,3 +1214,36 @@ CREATE INDEX IF NOT EXISTS idx_poverty_grade_class
 
 CREATE INDEX IF NOT EXISTS idx_poverty_grade_major
     ON public.poverty_grade(major);
+
+-- =========================================================
+-- 5.7.1 贫困生成绩导入支持「自带排名」
+--
+-- 学院成绩一览表通常已含班级排名 / 专业排名，
+-- 这里增加 8 个可空列用于保存导入的排名与总人数；
+-- 未填写时仍由系统按已导入成绩自动计算。
+-- 全部为增量 DDL，不修改、不删除存量数据。
+-- =========================================================
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS class_rank_study INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS class_size_study INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS major_rank_study INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS major_size_study INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS class_rank_comprehensive INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS class_size_comprehensive INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS major_rank_comprehensive INTEGER;
+
+ALTER TABLE public.poverty_grade
+    ADD COLUMN IF NOT EXISTS major_size_comprehensive INTEGER;
