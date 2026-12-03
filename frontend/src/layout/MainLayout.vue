@@ -168,6 +168,42 @@
         </el-menu-item>
 
 
+        <!-- 科研申报审核（档案部） -->
+
+        <el-menu-item
+          v-if="archiveLeader"
+          index="/home/research-audit"
+        >
+
+          <el-icon>
+            <DataAnalysis />
+          </el-icon>
+
+          <span>
+            科研申报审核
+          </span>
+
+        </el-menu-item>
+
+
+        <!-- 大创项目审核（档案部） -->
+
+        <el-menu-item
+          v-if="archiveLeader"
+          index="/home/innovation-audit"
+        >
+
+          <el-icon>
+            <EditPen />
+          </el-icon>
+
+          <span>
+            大创项目审核
+          </span>
+
+        </el-menu-item>
+
+
         <!--
  ★ 档案部部门加减分申报审核
  ★ 仅部长 / 副部长
@@ -319,6 +355,22 @@
         >
           <el-icon><FolderChecked /></el-icon>
           <span>个人证书审核</span>
+        </el-menu-item>
+
+        <el-menu-item
+          v-if="archiveLeader"
+          index="/home/research-audit"
+        >
+          <el-icon><DataAnalysis /></el-icon>
+          <span>科研申报审核</span>
+        </el-menu-item>
+
+        <el-menu-item
+          v-if="archiveLeader"
+          index="/home/innovation-audit"
+        >
+          <el-icon><EditPen /></el-icon>
+          <span>大创项目审核</span>
         </el-menu-item>
 
         <el-menu-item

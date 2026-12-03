@@ -11,11 +11,11 @@
           <div>
 
             <h2>
-              个人证书审核
+              {{ pageTitle }}
             </h2>
 
             <p>
-              档案部负责学生个人证书、奖状等加分材料的初审与终审
+              {{ pageSubtitle }}
             </p>
 
           </div>
@@ -121,7 +121,7 @@
 
             <el-table-column
               prop="title"
-              label="证书/获奖项目"
+              :label="itemNameLabel"
               min-width="180"
             />
 
@@ -231,7 +231,7 @@
               !loading &&
               list.length === 0
             "
-            description="暂无待初审的个人证书"
+            :description="'暂无待初审的' + itemLabel"
           />
 
         </el-tab-pane>
@@ -318,7 +318,7 @@
 
             <el-table-column
               prop="title"
-              label="证书/获奖项目"
+              :label="itemNameLabel"
               min-width="180"
             />
 
@@ -456,7 +456,7 @@
               !loading &&
               list.length === 0
             "
-            description="暂无待终审的个人证书"
+            :description="'暂无待终审的' + itemLabel"
           />
 
         </el-tab-pane>
@@ -852,6 +852,69 @@ import {
   ElMessageBox
 } from 'element-plus'
 
+const props = defineProps({
+
+  /*
+   * 申报板块：
+   *   AWARD      = 个人证书（默认）
+   *   RESEARCH   = 科研
+   *   INNOVATION = 大创
+   */
+  projectType: {
+    type: String,
+    default: 'AWARD',
+  },
+
+})
+
+
+const pageTitle = computed(() => {
+
+  if (props.projectType === 'RESEARCH') {
+    return '科研申报审核'
+  }
+
+  if (props.projectType === 'INNOVATION') {
+    return '大创项目审核'
+  }
+
+  return '个人证书审核'
+})
+
+
+const pageSubtitle = computed(() => {
+
+  if (props.projectType === 'RESEARCH') {
+    return '档案部负责科研申报材料的初审与终审，审核流程与个人证书一致'
+  }
+
+  if (props.projectType === 'INNOVATION') {
+    return '档案部负责大创项目申报材料的初审与终审，审核流程与个人证书一致'
+  }
+
+  return '档案部负责学生个人证书、奖状等加分材料的初审与终审'
+})
+
+
+const itemNameLabel = computed(
+  () => (props.projectType === 'AWARD' ? '证书/获奖项目' : '项目名称'),
+)
+
+
+const itemLabel = computed(() => {
+
+  if (props.projectType === 'RESEARCH') {
+    return '科研申报'
+  }
+
+  if (props.projectType === 'INNOVATION') {
+    return '大创申报'
+  }
+
+  return '个人证书'
+})
+
+
 const isMobile = ref(false)
 let mobileQuery
 
@@ -1069,14 +1132,24 @@ async function load() {
 
       res =
         await request.get(
-          '/scoreApply/final-pending'
+          '/scoreApply/final-pending',
+          {
+            params: {
+              projectType: props.projectType,
+            },
+          }
         )
 
     } else {
 
       res =
         await request.get(
-          '/scoreApply/pending'
+          '/scoreApply/pending',
+          {
+            params: {
+              projectType: props.projectType,
+            },
+          }
         )
 
     }

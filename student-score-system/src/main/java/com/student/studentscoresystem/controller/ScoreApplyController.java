@@ -1901,6 +1901,11 @@ public class ScoreApplyController {
             )
             String hasCertificate,
 
+            @RequestParam(
+                    required = false
+            )
+            String projectType,
+
             HttpServletRequest request
     ) {
 
@@ -1946,6 +1951,16 @@ public class ScoreApplyController {
         wrapper.eq(
                 ScoreApply::getApplyType,
                 "CERTIFICATE"
+        );
+
+        /*
+         * 按申报板块隔离：证书 / 科研 / 大创 各自独立审核。
+         * 不传 projectType 时不过滤（兼容旧调用）。
+         */
+        wrapper.eq(
+                normalizeProjectType(projectType) != null,
+                ScoreApply::getProjectType,
+                normalizeProjectType(projectType)
         );
 
         wrapper.eq(
@@ -2418,6 +2433,11 @@ public class ScoreApplyController {
             )
             long pageSize,
 
+            @RequestParam(
+                    required = false
+            )
+            String projectType,
+
             HttpServletRequest request
     ) {
 
@@ -2456,6 +2476,12 @@ public class ScoreApplyController {
         wrapper.eq(
                 ScoreApply::getApplyType,
                 "CERTIFICATE"
+        );
+
+        wrapper.eq(
+                normalizeProjectType(projectType) != null,
+                ScoreApply::getProjectType,
+                normalizeProjectType(projectType)
         );
 
         /*
@@ -3226,6 +3252,32 @@ public class ScoreApplyController {
      * JSON字段读取
      * ========================================================
      */
+    /**
+     * 申报板块参数归一化
+     *
+     * 不传时返回 null，表示不按板块过滤（兼容旧调用）；
+     * 传入时只接受 AWARD / RESEARCH / INNOVATION。
+     */
+    private String normalizeProjectType(
+            String projectType
+    ) {
+
+        if (projectType == null || projectType.isBlank()) {
+            return null;
+        }
+
+        String value = projectType.trim().toUpperCase();
+
+        if ("RESEARCH".equals(value)
+                || "INNOVATION".equals(value)
+                || "AWARD".equals(value)) {
+
+            return value;
+        }
+
+        return null;
+    }
+
     private String getText(
             JsonNode node,
             String field

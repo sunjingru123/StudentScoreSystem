@@ -263,6 +263,50 @@ const router = createRouter({
         },
 
         // ===================================================
+        // 科研申报审核
+        //
+        // 仅档案部负责人 / 副负责人
+        // ===================================================
+
+        {
+          path: 'research-audit',
+
+          name: 'ResearchAudit',
+
+          component: () => import('@/views/student/CertificateAudit.vue'),
+
+          props: { projectType: 'RESEARCH' },
+
+          meta: {
+            title: '科研申报审核',
+
+            requiresArchiveLeader: true,
+          },
+        },
+
+        // ===================================================
+        // 大创项目审核
+        //
+        // 仅档案部负责人 / 副负责人
+        // ===================================================
+
+        {
+          path: 'innovation-audit',
+
+          name: 'InnovationAudit',
+
+          component: () => import('@/views/student/CertificateAudit.vue'),
+
+          props: { projectType: 'INNOVATION' },
+
+          meta: {
+            title: '大创项目审核',
+
+            requiresArchiveLeader: true,
+          },
+        },
+
+        // ===================================================
         // 部门申报档案部审核
         //
         // 仅档案部副部长 / 部长
