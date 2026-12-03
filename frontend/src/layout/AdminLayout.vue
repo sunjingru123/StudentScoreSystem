@@ -89,9 +89,9 @@
         </el-menu-item>
 
 
-        <el-menu-item index="/admin/poverty-grades">
+        <el-menu-item index="/admin/poverty-center">
           <el-icon><Tickets /></el-icon>
-          <span>贫困生成绩管理</span>
+          <span>贫困生管理</span>
         </el-menu-item>
 
         <el-menu-item
@@ -281,9 +281,9 @@
         </el-menu-item>
 
 
-        <el-menu-item index="/admin/poverty-grades">
+        <el-menu-item index="/admin/poverty-center">
           <el-icon><Tickets /></el-icon>
-          <span>贫困生成绩管理</span>
+          <span>贫困生管理</span>
         </el-menu-item>
 
         <el-menu-item
@@ -686,8 +686,8 @@ const currentPageName =
     }
 
 
-    if (path === '/admin/poverty-grades') {
-      return '贫困生成绩管理'
+    if (path === '/admin/poverty-center') {
+      return '贫困生管理'
     }
 
     return '管理后台'

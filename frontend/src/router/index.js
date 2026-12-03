@@ -446,11 +446,10 @@ const router = createRouter({
         },
 
         {
-          path: 'poverty-grades',
-          name: 'AdminPovertyGrades',
+          path: 'poverty-center',
+          name: 'AdminPovertyCenter',
           component: () => import('@/views/teacher/PovertyCenter.vue'),
-          props: { gradesOnly: true },
-          meta: { title: '贫困生成绩管理' },
+          meta: { title: '贫困生管理' },
         },
 
         // ---------------------------------------------------

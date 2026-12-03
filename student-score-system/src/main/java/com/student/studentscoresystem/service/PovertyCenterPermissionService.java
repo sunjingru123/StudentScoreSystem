@@ -15,8 +15,8 @@ import java.util.List;
  *
  * 判定依据：
  *
- * 1. 必须是辅导员端账号（辅导员 / 高级辅导员 / 教师）；
- * 2. 姓名必须命中配置的允许名单
+ * 1. 系统管理员（与辅导员端功能完全一致）；
+ * 2. 辅导员端账号（辅导员 / 高级辅导员 / 教师）且姓名命中配置的允许名单
  *    （application.yml: app.poverty.manager-names，默认「邹」）。
  *
  * 说明：
@@ -65,6 +65,12 @@ public class PovertyCenterPermissionService {
             return false;
         }
 
+        /* 管理员与指定辅导员拥有完全相同的功能 */
+        if (scoreManagerPermissionService.isAdmin(userId)) {
+
+            return true;
+        }
+
         if (!scoreManagerPermissionService.isCounselor(userId)
                 && !scoreManagerPermissionService.isSeniorCounselor(userId)) {
 
@@ -104,14 +110,15 @@ public class PovertyCenterPermissionService {
         if (!canManagePoverty(userId)) {
 
             throw new SecurityException(
-                    "只有负责贫困生管理的辅导员可以操作"
+                    "只有管理员或负责贫困生管理的辅导员可以操作"
             );
         }
     }
 
     public boolean canManageGrades(Long userId) {
-        return userId != null && (scoreManagerPermissionService.isAdmin(userId)
-                || canManagePoverty(userId));
+
+        /* 成绩管理已经包含在 canManagePoverty 里，保留兼容旧调用 */
+        return canManagePoverty(userId);
     }
 
     public void requireGradeManager(Long userId) {

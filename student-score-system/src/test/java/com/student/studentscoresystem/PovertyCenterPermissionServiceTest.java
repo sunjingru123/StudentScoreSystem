@@ -80,14 +80,17 @@ class PovertyCenterPermissionServiceTest {
     }
 
     @Test
-    void adminCanManageGradesWithoutAccessToOtherPovertyFeatures() {
+    void adminHasSamePovertyFeaturesAsCounselor() {
         ScoreManagerPermissionService scorePermission = mock(ScoreManagerPermissionService.class);
         when(scorePermission.isAdmin(USER_ID)).thenReturn(true);
         PovertyCenterPermissionService service = new PovertyCenterPermissionService(
                 mock(SysUserMapper.class), scorePermission, "邹");
 
+        /* 管理员与邹老师功能完全一致：名单、活动、获奖、成绩都能用 */
         assertTrue(service.canManageGrades(USER_ID));
-        assertFalse(service.canManagePoverty(USER_ID));
+        assertTrue(service.canManagePoverty(USER_ID));
+        service.requireManager(USER_ID);
+        service.requireGradeManager(USER_ID);
     }
 
     @Test
