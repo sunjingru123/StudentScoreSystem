@@ -73,6 +73,7 @@
 
 
         <el-form-item
+          v-if="config.levelOptions && config.levelOptions.length"
           label="项目级别"
           required
         >
@@ -186,7 +187,7 @@
             <template #tip>
 
               <div class="upload-tip">
-                支持图片 / PDF / Word，单个文件不超过 20MB
+                支持 PDF、JPG、PNG、Word（doc / docx），单个文件不超过 20MB
               </div>
 
             </template>
@@ -447,10 +448,10 @@ const TYPE_CONFIG = {
     categoryOptions: ['论文', '专利', '软著'],
     nameLabel: '科研项目名称',
     namePlaceholder: '如：基于深度学习的图像识别研究',
-    roleLabel: '本人角色 / 成果形式',
+    roleLabel: '本人角色',
     roleOptions: ['第一作者', '第二作者', '第三作者', '项目负责人', '项目成员'],
     allowOtherRole: true,
-    levelOptions: ['国家级', '省级', '校级', '院级'],
+    levelOptions: [],
     timeLabel: '成果时间',
   },
 
@@ -536,6 +537,23 @@ const uploadHeaders = {
 
 function handleUploadSuccess(response) {
 
+  /*
+   * 后端业务失败也会返回 HTTP 200，
+   * 必须先判断 code，否则会误报“没有返回文件地址”。
+   */
+  if (
+    response &&
+    response.code !== undefined &&
+    Number(response.code) !== 200
+  ) {
+
+    ElMessage.error(
+      response.message || '文件上传失败，请稍后重试'
+    )
+
+    return
+  }
+
   const fileData = response?.data || response
 
   if (!fileData || !fileData.url) {
@@ -603,7 +621,7 @@ async function submitApply() {
     return
   }
 
-  if (!form.level) {
+  if (config.value.levelOptions && config.value.levelOptions.length && !form.level) {
     ElMessage.warning('请选择项目级别')
     return
   }

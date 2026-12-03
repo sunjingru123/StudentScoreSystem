@@ -767,6 +767,8 @@ public class ScoreApplyController {
 
         if (projectApply) {
 
+            boolean research = "RESEARCH".equals(projectType);
+
             if (awardName == null || awardName.isBlank()) {
 
                 return Result.error(
@@ -781,17 +783,27 @@ public class ScoreApplyController {
                 return Result.error("项目名称不能超过 200 个字符");
             }
 
-            if (awardLevel == null || awardLevel.isBlank()) {
+            /*
+             * 科研申报不要求项目级别；大创仍需选择级别
+             */
+            if (research) {
 
-                return Result.error("请选择项目级别");
-            }
+                awardLevel = "";
 
-            if (!("国家级".equals(awardLevel)
-                    || "省级".equals(awardLevel)
-                    || "校级".equals(awardLevel)
-                    || "院级".equals(awardLevel))) {
+            } else {
 
-                return Result.error("项目级别无效");
+                if (awardLevel == null || awardLevel.isBlank()) {
+
+                    return Result.error("请选择项目级别");
+                }
+
+                if (!("国家级".equals(awardLevel)
+                        || "省级".equals(awardLevel)
+                        || "校级".equals(awardLevel)
+                        || "院级".equals(awardLevel))) {
+
+                    return Result.error("项目级别无效");
+                }
             }
 
             if (awardGrade == null || awardGrade.isBlank()) {
@@ -815,8 +827,6 @@ public class ScoreApplyController {
             /*
              * 科研分三类：论文 / 专利 / 软著；大创不分类型
              */
-            boolean research = "RESEARCH".equals(projectType);
-
             if (research) {
 
                 if (!("论文".equals(awardCategory)
