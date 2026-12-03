@@ -128,10 +128,13 @@
 
             <el-table-column
               v-if="projectType === 'RESEARCH'"
-              prop="awardCategory"
               label="成果类型"
               width="100"
-            />
+            >
+              <template #default="{ row }">
+                {{ categoryText(row.awardCategory) }}
+              </template>
+            </el-table-column>
 
 
             <el-table-column
@@ -333,10 +336,13 @@
 
             <el-table-column
               v-if="projectType === 'RESEARCH'"
-              prop="awardCategory"
               label="成果类型"
               width="100"
-            />
+            >
+              <template #default="{ row }">
+                {{ categoryText(row.awardCategory) }}
+              </template>
+            </el-table-column>
 
 
             <!-- 初审确定的分值 -->
@@ -1110,6 +1116,26 @@ function getResultData(res) {
 // =========================================================
 // 申报板块文案（个人证书 / 科研 / 大创）
 // =========================================================
+
+function categoryText(value) {
+
+  if (!value) {
+    return '-'
+  }
+
+  const labels = {
+    A: 'A 类',
+    B: 'B 类',
+    C: 'C 类',
+    OTHER: '其他类',
+    PAPER: '论文',
+    PATENT: '专利',
+    SOFTWARE: '软著',
+  }
+
+  return labels[value] || value
+}
+
 
 function projectTypeText(type) {
 

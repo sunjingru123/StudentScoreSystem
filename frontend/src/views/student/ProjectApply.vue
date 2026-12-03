@@ -318,10 +318,13 @@
 
         <el-table-column
           v-if="config.categoryOptions && config.categoryOptions.length"
-          prop="awardCategory"
           label="成果类型"
           width="100"
-        />
+        >
+          <template #default="{ row }">
+            {{ categoryText(row.awardCategory) }}
+          </template>
+        </el-table-column>
 
         <el-table-column
           prop="awardLevel"
@@ -576,6 +579,27 @@ function handleUploadError(error) {
 
   ElMessage.error('凭证上传失败，请检查文件大小或登录状态')
 
+}
+
+
+function categoryText(value) {
+
+  if (!value) {
+    return '-'
+  }
+
+  /* 历史数据可能是 A / B / C / OTHER，统一显示中文 */
+  const labels = {
+    A: 'A 类',
+    B: 'B 类',
+    C: 'C 类',
+    OTHER: '其他类',
+    PAPER: '论文',
+    PATENT: '专利',
+    SOFTWARE: '软著',
+  }
+
+  return labels[value] || value
 }
 
 

@@ -463,7 +463,11 @@
             <el-table-column prop="realName" label="姓名" width="110" />
             <el-table-column prop="className" label="班级" width="140" />
             <el-table-column prop="awardName" label="项目 / 成果名称" min-width="220" />
-            <el-table-column prop="awardCategory" label="成果类型" width="100" />
+            <el-table-column label="成果类型" width="100">
+              <template #default="{ row }">
+                {{ categoryText(row.awardCategory) }}
+              </template>
+            </el-table-column>
             <el-table-column prop="awardLevel" label="级别" width="110" />
             <el-table-column prop="awardGrade" label="角色 / 成果" width="130" />
             <el-table-column prop="awardTime" label="时间" width="120" />
@@ -1386,6 +1390,26 @@ async function refresh(kind) {
 /* =========================================================
  * 工具
  * ========================================================= */
+
+function categoryText(value) {
+
+  if (!value) {
+    return '-'
+  }
+
+  const labels = {
+    A: 'A 类',
+    B: 'B 类',
+    C: 'C 类',
+    OTHER: '其他类',
+    PAPER: '论文',
+    PATENT: '专利',
+    SOFTWARE: '软著',
+  }
+
+  return labels[value] || value
+}
+
 
 function rankText(rank, size) {
 
