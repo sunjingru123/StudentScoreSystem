@@ -468,8 +468,6 @@
                 {{ categoryText(row.awardCategory) }}
               </template>
             </el-table-column>
-            <el-table-column prop="awardLevel" label="级别" width="110" />
-            <el-table-column prop="awardGrade" label="角色 / 成果" width="130" />
             <el-table-column prop="awardTime" label="时间" width="120" />
             <el-table-column prop="povertyLevelText" label="贫困等级" width="110" />
             <el-table-column label="审核状态" width="110">

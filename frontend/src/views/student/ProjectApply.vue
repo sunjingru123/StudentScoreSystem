@@ -97,6 +97,7 @@
 
 
         <el-form-item
+          v-if="config.roleOptions && config.roleOptions.length"
           :label="config.roleLabel"
           required
         >
@@ -327,15 +328,17 @@
         </el-table-column>
 
         <el-table-column
+          v-if="config.levelOptions && config.levelOptions.length"
           prop="awardLevel"
           label="级别"
           width="100"
         />
 
         <el-table-column
+          v-if="config.roleOptions && config.roleOptions.length"
           prop="awardGrade"
-          label="角色 / 成果"
-          width="130"
+          label="角色"
+          width="120"
         />
 
         <el-table-column
@@ -451,9 +454,9 @@ const TYPE_CONFIG = {
     categoryOptions: ['论文', '专利', '软著'],
     nameLabel: '科研项目名称',
     namePlaceholder: '如：基于深度学习的图像识别研究',
-    roleLabel: '本人角色',
-    roleOptions: ['第一作者', '第二作者', '第三作者', '项目负责人', '项目成员'],
-    allowOtherRole: true,
+    roleLabel: '',
+    roleOptions: [],
+    allowOtherRole: false,
     levelOptions: [],
     timeLabel: '成果时间',
   },
@@ -650,13 +653,20 @@ async function submitApply() {
     return
   }
 
-  if (!form.role) {
+  if (
+    config.value.roleOptions &&
+    config.value.roleOptions.length &&
+    !form.role
+  ) {
     ElMessage.warning(`请选择${config.value.roleLabel}`)
     return
   }
 
-  if (form.role === 'OTHER' && !form.roleOther.trim()) {
-    ElMessage.warning('请填写具体角色 / 成果形式')
+  if (
+    form.role === 'OTHER' &&
+    !form.roleOther.trim()
+  ) {
+    ElMessage.warning('请填写具体角色')
     return
   }
 

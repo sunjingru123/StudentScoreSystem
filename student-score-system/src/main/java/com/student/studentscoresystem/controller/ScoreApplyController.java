@@ -806,13 +806,17 @@ public class ScoreApplyController {
                 }
             }
 
-            if (awardGrade == null || awardGrade.isBlank()) {
+            /*
+             * 科研申报不再要求本人角色；大创仍需选择角色
+             */
+            if (research) {
 
-                return Result.error(
-                        "RESEARCH".equals(projectType)
-                                ? "请选择本人在项目中的角色 / 成果形式"
-                                : "请选择本人在项目中的角色"
-                );
+                awardGrade = "";
+                awardGradeOther = "";
+
+            } else if (awardGrade == null || awardGrade.isBlank()) {
+
+                return Result.error("请选择本人在项目中的角色");
             }
 
             if (awardTime == null || awardTime.isBlank()) {
