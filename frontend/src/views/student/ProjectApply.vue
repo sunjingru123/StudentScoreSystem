@@ -177,6 +177,7 @@
             :headers="uploadHeaders"
             :limit="1"
             :show-file-list="false"
+            :before-upload="beforeUpload"
             :on-success="handleUploadSuccess"
             :on-error="handleUploadError"
           >
@@ -203,13 +204,12 @@
               已上传
             </el-tag>
 
-            <a
-              :href="fileUrl(form.materialFile)"
-              target="_blank"
-              rel="noopener"
+            <el-link
+              type="primary"
+              @click="openMaterial(form.materialFile)"
             >
               {{ fileName(form.materialFile) }}
-            </a>
+            </el-link>
 
             <el-button
               link
@@ -427,6 +427,8 @@ import { ElMessage } from 'element-plus'
 
 import { addApply } from '@/api/apply'
 
+import { openProtectedFile } from '@/utils/filePreview'
+
 import request from '@/utils/request'
 
 
@@ -541,6 +543,40 @@ const uploadHeaders = {
 }
 
 
+const MAX_UPLOAD_SIZE = 20 * 1024 * 1024
+
+const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx']
+
+
+/**
+ * 上传前本地校验，避免白跑一次请求、也避免只看到笼统的错误
+ */
+function beforeUpload(file) {
+
+  const name = (file?.name || '').toLowerCase()
+
+  const extensionAllowed = ALLOWED_EXTENSIONS.some(
+    (ext) => name.endsWith(ext),
+  )
+
+  if (!extensionAllowed) {
+
+    ElMessage.error('只支持 PDF、JPG、PNG、Word（doc / docx）文件')
+
+    return false
+  }
+
+  if (file.size > MAX_UPLOAD_SIZE) {
+
+    ElMessage.error('文件大小不能超过 20MB，请压缩后重试')
+
+    return false
+  }
+
+  return true
+}
+
+
 function handleUploadSuccess(response) {
 
   /*
@@ -580,7 +616,27 @@ function handleUploadError(error) {
 
   console.error('凭证上传失败：', error)
 
-  ElMessage.error('凭证上传失败，请检查文件大小或登录状态')
+  const status = error?.status
+
+  if (status === 401) {
+
+    ElMessage.error('登录已失效，请重新登录')
+
+    return
+  }
+
+  if (status === 413) {
+
+    ElMessage.error('文件过大，请上传 20MB 以内的文件')
+
+    return
+  }
+
+  ElMessage.error(
+    error?.message
+      ? '凭证上传失败：' + error.message
+      : '凭证上传失败，请检查文件大小或登录状态'
+  )
 
 }
 
@@ -613,6 +669,22 @@ function fileUrl(url) {
   }
 
   return /^https?:\/\//.test(url) ? url : url
+}
+
+
+async function openMaterial(url) {
+
+  try {
+
+    await openProtectedFile(url)
+
+  } catch (error) {
+
+    console.error('打开凭证失败：', error)
+
+    ElMessage.error('凭证打开失败，请稍后重试')
+
+  }
 }
 
 

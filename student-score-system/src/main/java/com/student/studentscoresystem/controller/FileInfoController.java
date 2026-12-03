@@ -172,7 +172,7 @@ public class FileInfoController {
          */
 
         long maxSize =
-                10L * 1024 * 1024;
+                20L * 1024 * 1024;
 
 
         if (
@@ -181,9 +181,8 @@ public class FileInfoController {
         ) {
 
             return Result.error(
-                    "文件大小不能超过10MB"
+                    "文件大小不能超过20MB"
             );
-
         }
 
 
