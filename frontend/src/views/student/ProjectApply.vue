@@ -34,42 +34,6 @@
       >
 
         <el-form-item
-          :label="config.categoryLabel"
-          required
-        >
-
-          <el-select
-            v-model="form.category"
-            placeholder="请选择项目类别"
-            class="full"
-          >
-
-            <el-option
-              label="A 类"
-              value="A"
-            />
-
-            <el-option
-              label="B 类"
-              value="B"
-            />
-
-            <el-option
-              label="C 类"
-              value="C"
-            />
-
-            <el-option
-              label="其他类"
-              value="OTHER"
-            />
-
-          </el-select>
-
-        </el-form-item>
-
-
-        <el-form-item
           :label="config.nameLabel"
           required
         >
@@ -96,23 +60,10 @@
           >
 
             <el-option
-              label="国家级"
-              value="国家级"
-            />
-
-            <el-option
-              label="省级"
-              value="省级"
-            />
-
-            <el-option
-              label="校级"
-              value="校级"
-            />
-
-            <el-option
-              label="院级"
-              value="院级"
+              v-for="item in config.levelOptions"
+              :key="item"
+              :label="item"
+              :value="item"
             />
 
           </el-select>
@@ -139,6 +90,7 @@
             />
 
             <el-option
+              v-if="config.allowOtherRole"
               label="其他"
               value="OTHER"
             />
@@ -460,11 +412,12 @@ const TYPE_CONFIG = {
     typeLabel: '科研',
     title: '科研申报',
     subtitle: '科研项目、论文、专利等成果申报，审核流程与个人证书申报一致',
-    categoryLabel: '项目类别',
-    nameLabel: '科研项目 / 成果名称',
-    namePlaceholder: '如：基于深度学习的图像识别研究（论文 / 专利 / 课题）',
+    nameLabel: '科研项目名称',
+    namePlaceholder: '如：基于深度学习的图像识别研究',
     roleLabel: '本人角色 / 成果形式',
     roleOptions: ['第一作者', '第二作者', '第三作者', '项目负责人', '项目成员'],
+    allowOtherRole: true,
+    levelOptions: ['国家级', '省级', '校级', '院级'],
     timeLabel: '成果时间',
   },
 
@@ -472,11 +425,12 @@ const TYPE_CONFIG = {
     typeLabel: '大创',
     title: '大创项目申报',
     subtitle: '大学生创新创业训练计划项目申报，审核流程与个人证书申报一致',
-    categoryLabel: '项目类别',
     nameLabel: '大创项目名称',
     namePlaceholder: '如：校园智慧助农平台的设计与实现',
     roleLabel: '本人角色',
-    roleOptions: ['项目负责人', '项目成员', '项目指导教师'],
+    roleOptions: ['项目负责人', '项目成员'],
+    allowOtherRole: false,
+    levelOptions: ['国家级', '省级', '校级'],
     timeLabel: '立项时间',
   },
 
@@ -494,8 +448,6 @@ const config = computed(
 const submitting = ref(false)
 
 const form = reactive({
-
-  category: '',
 
   name: '',
 
@@ -520,7 +472,6 @@ const form = reactive({
 
 function resetForm() {
 
-  form.category = ''
   form.name = ''
   form.level = ''
   form.role = ''
@@ -600,11 +551,6 @@ function fileName(url) {
 
 async function submitApply() {
 
-  if (!form.category) {
-    ElMessage.warning(`请选择${config.value.categoryLabel}`)
-    return
-  }
-
   if (!form.name || !form.name.trim()) {
     ElMessage.warning(`请填写${config.value.nameLabel}`)
     return
@@ -646,8 +592,6 @@ async function submitApply() {
 
     const data = {
       projectType: props.projectType,
-
-      awardCategory: form.category,
 
       awardName: form.name.trim(),
 
