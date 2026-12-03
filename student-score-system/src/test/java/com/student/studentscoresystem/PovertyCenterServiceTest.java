@@ -507,6 +507,39 @@ class PovertyCenterServiceTest {
         assertEquals(1, secondRow.getMajorRankComprehensive());
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void listAwardsFiltersByProjectType() {
+
+        when(sysUserMapper.selectList(
+                ArgumentMatchers.<Wrapper<SysUser>>any()
+        )).thenReturn(List.of(
+                student(STUDENT_A_ID, "20240001", "张一")
+        ));
+
+        when(scoreApplyMapper.selectList(
+                ArgumentMatchers.<Wrapper<ScoreApply>>any()
+        )).thenReturn(List.of());
+
+        service.listAwards(USER_ID, null, "RESEARCH");
+
+        ArgumentCaptor<Wrapper> captor =
+                ArgumentCaptor.forClass(Wrapper.class);
+
+        verify(scoreApplyMapper).selectList(captor.capture());
+
+        AbstractWrapper<?, ?, ?> wrapper =
+                (AbstractWrapper<?, ?, ?>) captor.getValue();
+
+        wrapper.getSqlSegment();
+
+        java.util.Collection<Object> params =
+                wrapper.getParamNameValuePairs().values();
+
+        assertTrue(params.contains("RESEARCH"));
+        assertTrue(params.contains("CERTIFICATE"));
+    }
+
     /* =====================================================
      * 工具
      * ===================================================== */

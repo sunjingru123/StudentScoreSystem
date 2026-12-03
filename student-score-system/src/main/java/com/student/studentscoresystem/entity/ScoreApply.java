@@ -87,6 +87,17 @@ public class ScoreApply implements Serializable {
     private String applyType;
 
     /**
+     * 申报板块
+     *
+     * AWARD      = 个人证书（默认）
+     * RESEARCH   = 科研申报
+     * INNOVATION = 大创项目申报
+     *
+     * 三个板块共用同一条审核流程。
+     */
+    private String projectType;
+
+    /**
      * 最终申请分值
      *
      * 学生提交时为空。

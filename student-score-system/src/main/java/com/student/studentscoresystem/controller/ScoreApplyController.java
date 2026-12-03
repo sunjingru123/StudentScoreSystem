@@ -308,6 +308,8 @@ public class ScoreApplyController {
      */
     @GetMapping("/my")
     public Result<List<ScoreApplyVO>> myList(
+            @RequestParam(value = "projectType", required = false)
+            String projectType,
             HttpServletRequest request
     ) {
 
@@ -335,6 +337,18 @@ public class ScoreApplyController {
                                 .eq(
                                         ScoreApply::getApplyType,
                                         "CERTIFICATE"
+                                )
+                                /*
+                                 * 不传 projectType 时返回全部板块
+                                 * （个人证书 / 科研 / 大创）
+                                 */
+                                .eq(
+                                        projectType != null
+                                                && !projectType.isBlank(),
+                                        ScoreApply::getProjectType,
+                                        projectType == null
+                                                ? null
+                                                : projectType.trim().toUpperCase()
                                 )
                                 .orderByDesc(
                                         ScoreApply::getCreateTime
@@ -471,6 +485,35 @@ public class ScoreApplyController {
                         data,
                         "materialFile"
                 );
+
+        /*
+         * =====================================================
+         * 申报板块
+         *
+         * AWARD（默认）= 个人证书
+         * RESEARCH     = 科研申报
+         * INNOVATION   = 大创项目申报
+         * =====================================================
+         */
+
+        String projectType = getText(data, "projectType");
+
+        if (projectType == null || projectType.isBlank()) {
+            projectType = "AWARD";
+        } else {
+            projectType = projectType.trim().toUpperCase();
+        }
+
+        boolean projectApply =
+                "RESEARCH".equals(projectType)
+                        || "INNOVATION".equals(projectType);
+
+        if (!projectApply && !"AWARD".equals(projectType)) {
+
+            return Result.error("申报板块无效");
+        }
+
+        if (!projectApply) {
 
         /*
          * =====================================================
@@ -708,6 +751,110 @@ public class ScoreApplyController {
             }
         }
 
+        } /* 个人证书校验结束 */
+
+        /*
+         * =====================================================
+         * 科研 / 大创申报校验
+         *
+         * 字段沿用同一条 score_apply 记录：
+         *   awardName   = 项目名称
+         *   awardLevel  = 项目级别
+         *   awardGrade  = 本人角色 / 成果形式
+         *   awardTime   = 立项 / 发表时间
+         * =====================================================
+         */
+
+        if (projectApply) {
+
+            if (awardName == null || awardName.isBlank()) {
+
+                return Result.error(
+                        "RESEARCH".equals(projectType)
+                                ? "请输入科研项目 / 成果名称"
+                                : "请输入大创项目名称"
+                );
+            }
+
+            if (awardName.trim().length() > 200) {
+
+                return Result.error("项目名称不能超过 200 个字符");
+            }
+
+            if (awardLevel == null || awardLevel.isBlank()) {
+
+                return Result.error("请选择项目级别");
+            }
+
+            if (!("国家级".equals(awardLevel)
+                    || "省级".equals(awardLevel)
+                    || "校级".equals(awardLevel)
+                    || "院级".equals(awardLevel))) {
+
+                return Result.error("项目级别无效");
+            }
+
+            if (awardGrade == null || awardGrade.isBlank()) {
+
+                return Result.error(
+                        "RESEARCH".equals(projectType)
+                                ? "请选择本人在项目中的角色 / 成果形式"
+                                : "请选择本人在项目中的角色"
+                );
+            }
+
+            if (awardTime == null || awardTime.isBlank()) {
+
+                return Result.error(
+                        "RESEARCH".equals(projectType)
+                                ? "请选择成果时间"
+                                : "请选择立项时间"
+                );
+            }
+
+            if (awardCategory == null || awardCategory.isBlank()) {
+                awardCategory = "OTHER";
+            }
+
+            if (!("A".equals(awardCategory)
+                    || "B".equals(awardCategory)
+                    || "C".equals(awardCategory)
+                    || "OTHER".equals(awardCategory))) {
+
+                return Result.error("项目类别无效");
+            }
+
+            if (awardType == null || awardType.isBlank()) {
+
+                awardType = "RESEARCH".equals(projectType)
+                        ? "科研"
+                        : "大创";
+            }
+
+            if (hasCertificate == null || hasCertificate.isBlank()) {
+                hasCertificate = "NO";
+            }
+
+            if (!("YES".equals(hasCertificate)
+                    || "NO".equals(hasCertificate))) {
+
+                return Result.error("凭证选项无效");
+            }
+
+            if ("YES".equals(hasCertificate)
+                    && (materialFile == null || materialFile.isBlank())) {
+
+                return Result.error("有凭证时必须上传凭证材料");
+            }
+
+            if ("NO".equals(hasCertificate)
+                    && (certificateReason == null
+                    || certificateReason.isBlank())) {
+
+                return Result.error("没有凭证时必须填写原因");
+            }
+        }
+
         /*
          * =====================================================
          * 打包个人证书信息
@@ -782,6 +929,14 @@ public class ScoreApplyController {
 
         apply.setApplyType(
                 "CERTIFICATE"
+        );
+
+        /*
+         * 申报板块：个人证书 / 科研 / 大创
+         * 三者共用同一套审核流程
+         */
+        apply.setProjectType(
+                projectType
         );
 
         /*
@@ -1010,6 +1165,15 @@ public class ScoreApplyController {
         wrapper.eq(
                 ScoreApply::getApplyType,
                 "CERTIFICATE"
+        );
+
+        /*
+         * 比赛筛选只看个人获奖，
+         * 科研 / 大创申报不计入比赛维度
+         */
+        wrapper.eq(
+                ScoreApply::getProjectType,
+                "AWARD"
         );
 
         if (
@@ -2737,6 +2901,10 @@ public class ScoreApplyController {
 
         vo.setApplyType(
                 apply.getApplyType()
+        );
+
+        vo.setProjectType(
+                apply.getProjectType()
         );
 
         /*

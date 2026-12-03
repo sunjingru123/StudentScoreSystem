@@ -422,6 +422,134 @@
 
 
         <!-- =================================================
+             科研情况
+        ================================================== -->
+
+        <el-tab-pane
+          label="科研情况"
+          v-if="!gradesOnly"
+          name="research"
+        >
+
+          <div class="toolbar">
+
+            <el-input
+              v-model="researchKeyword"
+              placeholder="姓名 / 学号 / 项目名称"
+              clearable
+              class="search-input"
+              @keyup.enter="loadResearch"
+              @clear="loadResearch"
+            />
+
+            <el-button @click="loadResearch">
+              刷新
+            </el-button>
+
+            <span class="hint">
+              数据来源：学生科研申报（审核流程与个人证书一致）
+            </span>
+
+          </div>
+
+          <el-table
+            v-loading="researchLoading"
+            :data="researchRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column prop="studentNo" label="学号" width="140" />
+            <el-table-column prop="realName" label="姓名" width="110" />
+            <el-table-column prop="className" label="班级" width="140" />
+            <el-table-column prop="awardName" label="项目 / 成果名称" min-width="220" />
+            <el-table-column prop="awardLevel" label="级别" width="110" />
+            <el-table-column prop="awardGrade" label="角色 / 成果" width="130" />
+            <el-table-column prop="awardTime" label="时间" width="120" />
+            <el-table-column prop="povertyLevelText" label="贫困等级" width="110" />
+            <el-table-column label="审核状态" width="110">
+              <template #default="{ row }">
+
+                <el-tag
+                  :type="row.status === 1 ? 'success' : (row.status === 2 ? 'info' : 'warning')"
+                  size="small"
+                >
+                  {{ row.statusText }}
+                </el-tag>
+
+              </template>
+            </el-table-column>
+            <el-table-column prop="score" label="加分" width="90" />
+          </el-table>
+
+        </el-tab-pane>
+
+
+        <!-- =================================================
+             大创立项
+        ================================================== -->
+
+        <el-tab-pane
+          label="大创立项"
+          v-if="!gradesOnly"
+          name="innovation"
+        >
+
+          <div class="toolbar">
+
+            <el-input
+              v-model="innovationKeyword"
+              placeholder="姓名 / 学号 / 项目名称"
+              clearable
+              class="search-input"
+              @keyup.enter="loadInnovation"
+              @clear="loadInnovation"
+            />
+
+            <el-button @click="loadInnovation">
+              刷新
+            </el-button>
+
+            <span class="hint">
+              数据来源：学生大创项目申报（审核流程与个人证书一致）
+            </span>
+
+          </div>
+
+          <el-table
+            v-loading="innovationLoading"
+            :data="innovationRows"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column prop="studentNo" label="学号" width="140" />
+            <el-table-column prop="realName" label="姓名" width="110" />
+            <el-table-column prop="className" label="班级" width="140" />
+            <el-table-column prop="awardName" label="项目名称" min-width="220" />
+            <el-table-column prop="awardLevel" label="级别" width="110" />
+            <el-table-column prop="awardGrade" label="本人角色" width="130" />
+            <el-table-column prop="awardTime" label="立项时间" width="120" />
+            <el-table-column prop="povertyLevelText" label="贫困等级" width="110" />
+            <el-table-column label="审核状态" width="110">
+              <template #default="{ row }">
+
+                <el-tag
+                  :type="row.status === 1 ? 'success' : (row.status === 2 ? 'info' : 'warning')"
+                  size="small"
+                >
+                  {{ row.statusText }}
+                </el-tag>
+
+              </template>
+            </el-table-column>
+            <el-table-column prop="score" label="加分" width="90" />
+          </el-table>
+
+        </el-tab-pane>
+
+
+        <!-- =================================================
              成绩与排名
         ================================================== -->
 
@@ -719,6 +847,24 @@ const awardKeyword = ref('')
 const awardRows = ref([])
 
 
+/* ---------------- 科研情况 ---------------- */
+
+const researchLoading = ref(false)
+
+const researchKeyword = ref('')
+
+const researchRows = ref([])
+
+
+/* ---------------- 大创立项 ---------------- */
+
+const innovationLoading = ref(false)
+
+const innovationKeyword = ref('')
+
+const innovationRows = ref([])
+
+
 /* ---------------- 成绩与排名 ---------------- */
 
 const gradeLoading = ref(false)
@@ -834,6 +980,58 @@ async function loadAwards() {
   } finally {
 
     awardLoading.value = false
+
+  }
+
+}
+
+
+async function loadResearch() {
+
+  researchLoading.value = true
+
+  try {
+
+    const res = await listPovertyAwards({
+      keyword: researchKeyword.value || undefined,
+      projectType: 'RESEARCH',
+    })
+
+    researchRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载科研情况失败')
+
+  } finally {
+
+    researchLoading.value = false
+
+  }
+
+}
+
+
+async function loadInnovation() {
+
+  innovationLoading.value = true
+
+  try {
+
+    const res = await listPovertyAwards({
+      keyword: innovationKeyword.value || undefined,
+      projectType: 'INNOVATION',
+    })
+
+    innovationRows.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '加载大创立项失败')
+
+  } finally {
+
+    innovationLoading.value = false
 
   }
 
@@ -1177,6 +1375,10 @@ async function refresh(kind) {
 
   await loadAwards()
 
+  await loadResearch()
+
+  await loadInnovation()
+
 }
 
 
@@ -1209,7 +1411,14 @@ onMounted(async () => {
   await Promise.all(
     props.gradesOnly
       ? [loadSemesters()]
-      : [loadStudents(), loadActivities(), loadAwards(), loadSemesters()],
+      : [
+        loadStudents(),
+        loadActivities(),
+        loadAwards(),
+        loadResearch(),
+        loadInnovation(),
+        loadSemesters(),
+      ],
   )
 
   await loadGrades()

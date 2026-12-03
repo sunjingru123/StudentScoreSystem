@@ -110,6 +110,16 @@
 
 
             <el-table-column
+              label="板块"
+              width="100"
+            >
+              <template #default="{ row }">
+                {{ projectTypeText(row.projectType) }}
+              </template>
+            </el-table-column>
+
+
+            <el-table-column
               prop="title"
               label="证书/获奖项目"
               min-width="180"
@@ -294,6 +304,16 @@
               label="学号"
               min-width="130"
             />
+
+
+            <el-table-column
+              label="板块"
+              width="100"
+            >
+              <template #default="{ row }">
+                {{ projectTypeText(row.projectType) }}
+              </template>
+            </el-table-column>
 
 
             <el-table-column
@@ -1006,6 +1026,24 @@ function getResultData(res) {
 
 }
 
+
+
+// =========================================================
+// 申报板块文案（个人证书 / 科研 / 大创）
+// =========================================================
+
+function projectTypeText(type) {
+
+  if (type === 'RESEARCH') {
+    return '科研'
+  }
+
+  if (type === 'INNOVATION') {
+    return '大创'
+  }
+
+  return '个人证书'
+}
 
 
 // =========================================================

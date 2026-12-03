@@ -110,6 +110,40 @@
         </el-menu-item>
 
 
+        <!-- 科研申报 -->
+
+        <el-menu-item
+          index="/home/research-apply"
+        >
+
+          <el-icon>
+            <DataAnalysis />
+          </el-icon>
+
+          <span>
+            科研申报
+          </span>
+
+        </el-menu-item>
+
+
+        <!-- 大创项目申报 -->
+
+        <el-menu-item
+          index="/home/innovation-apply"
+        >
+
+          <el-icon>
+            <EditPen />
+          </el-icon>
+
+          <span>
+            大创项目申报
+          </span>
+
+        </el-menu-item>
+
+
 
 
 
@@ -267,6 +301,16 @@
         <el-menu-item index="/home/record">
           <el-icon><Document /></el-icon>
           <span>我的申请记录</span>
+        </el-menu-item>
+
+        <el-menu-item index="/home/research-apply">
+          <el-icon><DataAnalysis /></el-icon>
+          <span>科研申报</span>
+        </el-menu-item>
+
+        <el-menu-item index="/home/innovation-apply">
+          <el-icon><EditPen /></el-icon>
+          <span>大创项目申报</span>
         </el-menu-item>
 
         <el-menu-item

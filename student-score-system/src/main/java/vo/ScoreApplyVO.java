@@ -45,6 +45,13 @@ public class ScoreApplyVO {
     private String applyType;
 
     /**
+     * 申报板块
+     *
+     * AWARD = 个人证书，RESEARCH = 科研，INNOVATION = 大创
+     */
+    private String projectType;
+
+    /**
      * 规则名称
      */
     private String ruleName;

@@ -1247,3 +1247,20 @@ ALTER TABLE public.poverty_grade
 
 ALTER TABLE public.poverty_grade
     ADD COLUMN IF NOT EXISTS major_size_comprehensive INTEGER;
+
+-- =========================================================
+-- 5.8 科研申报 / 大创项目申报
+--
+-- 与个人证书申报共用 score_apply 与同一套审核流程，
+-- 仅通过 project_type 区分具体申报板块：
+--   AWARD      = 个人证书（既有数据默认值）
+--   RESEARCH   = 科研申报
+--   INNOVATION = 大创项目申报
+-- 增量 DDL，不改存量数据。
+-- =========================================================
+
+ALTER TABLE public.score_apply
+    ADD COLUMN IF NOT EXISTS project_type VARCHAR(20) NOT NULL DEFAULT 'AWARD';
+
+CREATE INDEX IF NOT EXISTS idx_score_apply_project_type
+    ON public.score_apply(project_type);

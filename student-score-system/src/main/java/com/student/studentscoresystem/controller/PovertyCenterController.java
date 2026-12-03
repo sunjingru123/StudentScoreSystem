@@ -257,6 +257,7 @@ public class PovertyCenterController {
     @GetMapping("/awards")
     public Result<List<PovertyAwardVO>> awards(
             @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "projectType", required = false) String projectType,
             HttpServletRequest request
     ) {
 
@@ -265,7 +266,8 @@ public class PovertyCenterController {
             return Result.success(
                     povertyCenterService.listAwards(
                             currentUserId(request),
-                            keyword
+                            keyword,
+                            projectType
                     )
             );
 

@@ -929,7 +929,25 @@ public class PovertyCenterService {
             String keyword
     ) {
 
+        return listAwards(userId, keyword, "AWARD");
+    }
+
+    /**
+     * 贫困生申报记录（按板块）
+     *
+     * @param projectType AWARD = 获奖，RESEARCH = 科研，INNOVATION = 大创
+     */
+    public List<PovertyAwardVO> listAwards(
+            Long userId,
+            String keyword,
+            String projectType
+    ) {
+
         permissionService.requireManager(userId);
+
+        String targetType = projectType == null || projectType.isBlank()
+                ? "AWARD"
+                : projectType.trim().toUpperCase();
 
         List<SysUser> povertyStudents =
                 sysUserMapper.selectList(
@@ -967,6 +985,7 @@ public class PovertyCenterService {
                 new LambdaQueryWrapper<ScoreApply>()
                         .in(ScoreApply::getStudentId, ids)
                         .eq(ScoreApply::getApplyType, "CERTIFICATE")
+                        .eq(ScoreApply::getProjectType, targetType)
                         .orderByDesc(ScoreApply::getCreateTime)
         );
 

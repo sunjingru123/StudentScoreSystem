@@ -158,6 +158,34 @@ const router = createRouter({
         },
 
         // ---------------------------------------------------
+        // 科研申报（审核流程与个人证书一致）
+        // ---------------------------------------------------
+
+        {
+          path: 'research-apply',
+
+          name: 'StudentResearchApply',
+
+          component: () => import('@/views/student/ProjectApply.vue'),
+
+          props: { projectType: 'RESEARCH' },
+        },
+
+        // ---------------------------------------------------
+        // 大创项目申报（审核流程与个人证书一致）
+        // ---------------------------------------------------
+
+        {
+          path: 'innovation-apply',
+
+          name: 'StudentInnovationApply',
+
+          component: () => import('@/views/student/ProjectApply.vue'),
+
+          props: { projectType: 'INNOVATION' },
+        },
+
+        // ---------------------------------------------------
         // 学生消息
         // ---------------------------------------------------
 
