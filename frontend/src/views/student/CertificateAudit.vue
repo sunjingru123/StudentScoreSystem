@@ -865,6 +865,7 @@
 import {
   ref,
   computed,
+  watch,
   onMounted,
   onBeforeUnmount
 } from 'vue'
@@ -2601,6 +2602,24 @@ onBeforeUnmount(() => {
   mobileQuery?.removeEventListener('change', updateMobileLayout)
   releaseAllProtectedFileUrls()
 })
+
+
+/*
+ * 个人证书 / 科研 / 大创共用同一个审核页面。
+ * 路由切换时组件会被复用，需重新拉取对应板块的待审列表。
+ */
+watch(
+  () => props.projectType,
+  () => {
+
+    list.value = []
+
+    selectedRows.value = []
+
+    load()
+
+  },
+)
 
 </script>
 

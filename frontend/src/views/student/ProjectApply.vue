@@ -421,7 +421,7 @@
 
 <script setup>
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { ElMessage } from 'element-plus'
 
@@ -846,7 +846,12 @@ async function loadRecords() {
       params: { projectType: props.projectType },
     })
 
-    records.value = Array.isArray(res?.data) ? res.data : []
+    const rows = Array.isArray(res?.data) ? res.data : []
+
+    /* 双保险：只保留当前板块的记录 */
+    records.value = rows.filter(
+      (item) => !item.projectType || item.projectType === props.projectType,
+    )
 
   } catch (error) {
 
@@ -888,6 +893,25 @@ function formatTime(value) {
 
 
 onMounted(loadRecords)
+
+
+/*
+ * 科研 / 大创共用同一个页面组件。
+ * 路由切换时组件会被复用，必须监听板块变化重新加载，
+ * 否则会把上一个板块的记录带过来。
+ */
+watch(
+  () => props.projectType,
+  async () => {
+
+    resetForm()
+
+    records.value = []
+
+    await loadRecords()
+
+  },
+)
 
 </script>
 
