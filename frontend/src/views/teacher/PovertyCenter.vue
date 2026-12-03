@@ -25,10 +25,6 @@
             {{ gradesOnly ? '贫困生成绩管理' : '贫困生管理' }}
           </div>
 
-          <div class="card-subtitle">
-              gradesOnly ? '导入学生成绩并查看排名' : '困难学生名单、参加活动、获奖情况、成绩与排名'
-          </div>
-
         </div>
 
       </template>
