@@ -463,6 +463,7 @@
             <el-table-column prop="realName" label="姓名" width="110" />
             <el-table-column prop="className" label="班级" width="140" />
             <el-table-column prop="awardName" label="项目 / 成果名称" min-width="220" />
+            <el-table-column prop="awardCategory" label="成果类型" width="100" />
             <el-table-column prop="awardLevel" label="级别" width="110" />
             <el-table-column prop="awardGrade" label="角色 / 成果" width="130" />
             <el-table-column prop="awardTime" label="时间" width="120" />

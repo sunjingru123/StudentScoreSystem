@@ -127,6 +127,14 @@
 
 
             <el-table-column
+              v-if="projectType === 'RESEARCH'"
+              prop="awardCategory"
+              label="成果类型"
+              width="100"
+            />
+
+
+            <el-table-column
               prop="description"
               label="申请说明"
               min-width="220"
@@ -320,6 +328,14 @@
               prop="title"
               :label="itemNameLabel"
               min-width="180"
+            />
+
+
+            <el-table-column
+              v-if="projectType === 'RESEARCH'"
+              prop="awardCategory"
+              label="成果类型"
+              width="100"
             />
 
 

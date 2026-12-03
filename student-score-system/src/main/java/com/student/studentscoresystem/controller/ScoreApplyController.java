@@ -812,16 +812,23 @@ public class ScoreApplyController {
                 );
             }
 
-            if (awardCategory == null || awardCategory.isBlank()) {
+            /*
+             * 科研分三类：论文 / 专利 / 软著；大创不分类型
+             */
+            boolean research = "RESEARCH".equals(projectType);
+
+            if (research) {
+
+                if (!("论文".equals(awardCategory)
+                        || "专利".equals(awardCategory)
+                        || "软著".equals(awardCategory))) {
+
+                    return Result.error("请选择科研成果类型：论文 / 专利 / 软著");
+                }
+
+            } else {
+
                 awardCategory = "OTHER";
-            }
-
-            if (!("A".equals(awardCategory)
-                    || "B".equals(awardCategory)
-                    || "C".equals(awardCategory)
-                    || "OTHER".equals(awardCategory))) {
-
-                return Result.error("项目类别无效");
             }
 
             if (awardType == null || awardType.isBlank()) {
