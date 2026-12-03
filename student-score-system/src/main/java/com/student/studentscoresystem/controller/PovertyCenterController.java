@@ -75,6 +75,8 @@ public class PovertyCenterController {
                 userId != null && permissionService.canManagePoverty(userId)
         );
 
+        data.put("canManageGrades", permissionService.canManageGrades(userId));
+
         return Result.success(data);
     }
 

@@ -8,11 +8,11 @@
       :closable="false"
       show-icon
       title="没有访问权限"
-      description="贫困生管理仅对指定辅导员开放。"
+      description="当前账号没有访问此功能的权限。"
     />
 
     <el-card
-      v-else
+      v-else-if="canManage"
       shadow="never"
       class="page-card"
     >
@@ -22,11 +22,11 @@
         <div class="card-header">
 
           <div class="card-title">
-            贫困生管理
+            {{ gradesOnly ? '贫困生成绩管理' : '贫困生管理' }}
           </div>
 
           <div class="card-subtitle">
-            困难学生名单、参加活动、获奖情况、成绩与排名（仅指定辅导员可见）
+              gradesOnly ? '导入学生成绩并查看排名' : '困难学生名单、参加活动、获奖情况、成绩与排名'
           </div>
 
         </div>
@@ -40,6 +40,7 @@
         ================================================== -->
 
         <el-tab-pane
+          v-if="!gradesOnly"
           label="困难学生"
           name="students"
         >
@@ -228,6 +229,7 @@
 
         <el-tab-pane
           label="参加活动"
+          v-if="!gradesOnly"
           name="activities"
         >
 
@@ -326,6 +328,7 @@
 
         <el-tab-pane
           label="获奖情况"
+          v-if="!gradesOnly"
           name="awards"
         >
 
@@ -674,7 +677,8 @@ const canManage = ref(false)
 
 /* ---------------- 状态 ---------------- */
 
-const activeTab = ref('students')
+const props = defineProps({ gradesOnly: Boolean })
+const activeTab = ref(props.gradesOnly ? 'grades' : 'students')
 
 const downloading = ref(false)
 
@@ -742,9 +746,8 @@ async function loadPermission() {
 
     const res = await getPovertyCenterPermission()
 
-    canManage.value =
-      res?.data?.canManage === true ||
-      Number(res?.data?.canManage) === 1
+    const permission = props.gradesOnly ? res?.data?.canManageGrades : res?.data?.canManage
+    canManage.value = permission === true || Number(permission) === 1
 
   } catch (error) {
 
@@ -1207,12 +1210,11 @@ onMounted(async () => {
     return
   }
 
-  await Promise.all([
-    loadStudents(),
-    loadActivities(),
-    loadAwards(),
-    loadSemesters(),
-  ])
+  await Promise.all(
+    props.gradesOnly
+      ? [loadSemesters()]
+      : [loadStudents(), loadActivities(), loadAwards(), loadSemesters()],
+  )
 
   await loadGrades()
 

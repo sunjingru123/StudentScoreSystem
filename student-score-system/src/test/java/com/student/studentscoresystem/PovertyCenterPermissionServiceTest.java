@@ -80,6 +80,26 @@ class PovertyCenterPermissionServiceTest {
     }
 
     @Test
+    void adminCanManageGradesWithoutAccessToOtherPovertyFeatures() {
+        ScoreManagerPermissionService scorePermission = mock(ScoreManagerPermissionService.class);
+        when(scorePermission.isAdmin(USER_ID)).thenReturn(true);
+        PovertyCenterPermissionService service = new PovertyCenterPermissionService(
+                mock(SysUserMapper.class), scorePermission, "邹");
+
+        assertTrue(service.canManageGrades(USER_ID));
+        assertFalse(service.canManagePoverty(USER_ID));
+    }
+
+    @Test
+    void gradesKeepExistingCounselorRestrictions() {
+        assertTrue(service(true, false, "邹老师").canManageGrades(USER_ID));
+        assertThrows(SecurityException.class,
+                () -> service(true, false, "李老师").requireGradeManager(USER_ID));
+        assertThrows(SecurityException.class,
+                () -> service(false, false, "邹同学").requireGradeManager(USER_ID));
+    }
+
+    @Test
     void requireManagerThrowsForOthers() {
 
         PovertyCenterPermissionService service =

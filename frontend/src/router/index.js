@@ -445,6 +445,14 @@ const router = createRouter({
           },
         },
 
+        {
+          path: 'poverty-grades',
+          name: 'AdminPovertyGrades',
+          component: () => import('@/views/teacher/PovertyCenter.vue'),
+          props: { gradesOnly: true },
+          meta: { title: '贫困生成绩管理' },
+        },
+
         // ---------------------------------------------------
         // 加分规则
         // ---------------------------------------------------

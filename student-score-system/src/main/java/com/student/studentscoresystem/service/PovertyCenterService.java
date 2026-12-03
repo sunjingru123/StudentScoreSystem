@@ -166,19 +166,19 @@ public class PovertyCenterService {
 
     public byte[] buildGradeTemplate(Long userId) {
 
-        permissionService.requireManager(userId);
+        permissionService.requireGradeManager(userId);
 
         return buildWorkbook(
                 "学生成绩",
                 new String[]{
                         "学号", "姓名", "班级", "专业", "学期",
-                        "学习成绩", "学习-班级排名", "学习-专业排名",
-                        "综测成绩", "综测-班级排名", "综测-专业排名"
+                        "学习成绩", "学习-专业排名",
+                        "综测成绩", "综测-专业排名"
                 },
-                new int[]{18, 14, 16, 26, 16, 12, 15, 15, 12, 15, 15},
+                new int[]{18, 14, 16, 26, 16, 12, 15, 12, 15},
                 new String[]{
                         "1.「学习成绩 / 综测成绩」填写分数（可小数）；",
-                        "2. 排名四列均可不填：不填时系统按已导入成绩自动计算；",
+                        "2. 班级排名无需填写；专业排名可留空，未提供的排名按已导入成绩计算；",
                         "3. 排名可直接写名次（如 3），也可写「名次/总人数」（如 3/42）；",
                         "4. 若填写了排名，则优先使用导入的排名（以学院官方排名为准）；",
                         "5.「学期」不填时归入「未指定学期」；",
@@ -609,7 +609,7 @@ public class PovertyCenterService {
             MultipartFile file
     ) {
 
-        permissionService.requireManager(userId);
+        permissionService.requireGradeManager(userId);
 
         List<Map<String, String>> rows = readRows(file);
 
@@ -1031,7 +1031,7 @@ public class PovertyCenterService {
             String keyword
     ) {
 
-        permissionService.requireManager(userId);
+        permissionService.requireGradeManager(userId);
 
         String target = semester == null ? "" : semester.trim();
 
@@ -1231,7 +1231,7 @@ public class PovertyCenterService {
      */
     public List<String> listSemesters(Long userId) {
 
-        permissionService.requireManager(userId);
+        permissionService.requireGradeManager(userId);
 
         List<PovertyGrade> rows = gradeMapper.selectList(
                 new LambdaQueryWrapper<PovertyGrade>()

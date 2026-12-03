@@ -109,6 +109,20 @@ public class PovertyCenterPermissionService {
         }
     }
 
+    public boolean canManageGrades(Long userId) {
+        return userId != null && (scoreManagerPermissionService.isAdmin(userId)
+                || canManagePoverty(userId));
+    }
+
+    public void requireGradeManager(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("请先登录");
+        }
+        if (!canManageGrades(userId)) {
+            throw new SecurityException("只有管理员或负责贫困生管理的辅导员可以操作成绩");
+        }
+    }
+
     private List<String> parseNames(String raw) {
 
         List<String> names = new ArrayList<>();
