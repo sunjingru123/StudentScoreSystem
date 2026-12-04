@@ -116,4 +116,11 @@ export function importPovertyGrades(formData) {
   })
 }
 
+/* 删除整个学期的成绩与排名（仅管理员） */
+export function deletePovertyGradesBySemester(semester) {
+  return request.delete('/povertyCenter/grades/semester', {
+    params: { semester },
+  })
+}
+
 export { XLSX_MIME }

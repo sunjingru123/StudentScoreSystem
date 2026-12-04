@@ -77,6 +77,9 @@ public class PovertyCenterController {
 
         data.put("canManageGrades", permissionService.canManageGrades(userId));
 
+        /* 删除整个学期成绩：仅管理员 */
+        data.put("canDeleteSemester", permissionService.canDeleteGrades(userId));
+
         return Result.success(data);
     }
 
@@ -401,6 +404,30 @@ public class PovertyCenterController {
             return Result.success(
                     povertyCenterService.listSemesters(
                             currentUserId(request)
+                    )
+            );
+
+        } catch (IllegalArgumentException | SecurityException e) {
+
+            return Result.fail(e.getMessage());
+        }
+    }
+
+    /**
+     * 删除整个学期的成绩与排名（仅管理员）
+     */
+    @DeleteMapping("/grades/semester")
+    public Result<Map<String, Object>> deleteSemesterGrades(
+            @RequestParam(value = "semester", required = false) String semester,
+            HttpServletRequest request
+    ) {
+
+        try {
+
+            return Result.success(
+                    povertyCenterService.deleteGradesBySemester(
+                            currentUserId(request),
+                            semester
                     )
             );
 

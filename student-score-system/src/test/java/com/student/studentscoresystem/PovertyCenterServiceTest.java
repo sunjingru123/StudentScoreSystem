@@ -508,6 +508,37 @@ class PovertyCenterServiceTest {
     }
 
     @Test
+    void deleteGradesBySemesterRemovesRows() {
+
+        when(gradeMapper.selectCount(
+                ArgumentMatchers.<Wrapper<PovertyGrade>>any()
+        )).thenReturn(5L);
+
+        when(gradeMapper.delete(
+                ArgumentMatchers.<Wrapper<PovertyGrade>>any()
+        )).thenReturn(5);
+
+        Map<String, Object> result =
+                service.deleteGradesBySemester(USER_ID, "2025-2026-1");
+
+        assertEquals(5, result.get("deletedCount"));
+        assertEquals("2025-2026-1", result.get("semester"));
+
+        verify(gradeMapper).delete(
+                ArgumentMatchers.<Wrapper<PovertyGrade>>any()
+        );
+    }
+
+    @Test
+    void deleteGradesBySemesterRejectsBlankSemester() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.deleteGradesBySemester(USER_ID, " ")
+        );
+    }
+
+    @Test
     void appendActivityAddsRowsToGivenActivity() {
 
         Map<String, Object> result =

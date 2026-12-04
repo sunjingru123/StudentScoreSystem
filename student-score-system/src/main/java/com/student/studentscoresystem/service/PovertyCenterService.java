@@ -1497,6 +1497,51 @@ public class PovertyCenterService {
     }
 
     /**
+     * 删除整个学期的成绩与排名（仅管理员）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> deleteGradesBySemester(
+            Long userId,
+            String semester
+    ) {
+
+        permissionService.requireGradeDeleter(userId);
+
+        String target = semester == null ? "" : semester.trim();
+
+        if (target.isEmpty()) {
+
+            throw new IllegalArgumentException("请选择要删除的学期");
+        }
+
+        Long exists = gradeMapper.selectCount(
+                new LambdaQueryWrapper<PovertyGrade>()
+                        .eq(PovertyGrade::getSemester, target)
+        );
+
+        int deleted = 0;
+
+        if (exists != null && exists > 0) {
+
+            deleted = gradeMapper.delete(
+                    new LambdaQueryWrapper<PovertyGrade>()
+                            .eq(PovertyGrade::getSemester, target)
+            );
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("semester", target);
+        result.put("deletedCount", deleted);
+        result.put(
+                "message",
+                "已删除「" + target + "」的成绩记录 " + deleted + " 条"
+        );
+
+        return result;
+    }
+
+    /**
      * 已导入成绩的学期列表（倒序）
      */
     public List<String> listSemesters(Long userId) {

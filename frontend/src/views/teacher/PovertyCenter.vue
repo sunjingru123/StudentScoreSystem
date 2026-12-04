@@ -660,6 +660,16 @@
               刷新
             </el-button>
 
+            <el-button
+              v-if="canDeleteSemester && gradeSemester"
+              type="danger"
+              plain
+              :loading="deletingSemester"
+              @click="handleDeleteSemester"
+            >
+              删除本学期成绩
+            </el-button>
+
           </div>
 
           <div class="hint rank-hint">
@@ -950,6 +960,7 @@ import {
   listPovertyGradeSemesters,
   downloadPovertyGradesTemplate,
   importPovertyGrades,
+  deletePovertyGradesBySemester,
 } from '@/api/povertyCenter'
 
 
@@ -1059,6 +1070,11 @@ const semesters = ref([])
 
 const gradeRows = ref([])
 
+/* 是否显示「删除本学期成绩」（仅管理员） */
+const canDeleteSemester = ref(false)
+
+const deletingSemester = ref(false)
+
 
 /* =========================================================
  * 权限
@@ -1072,6 +1088,10 @@ async function loadPermission() {
 
     const permission = props.gradesOnly ? res?.data?.canManageGrades : res?.data?.canManage
     canManage.value = permission === true || Number(permission) === 1
+
+    canDeleteSemester.value =
+      res?.data?.canDeleteSemester === true ||
+      Number(res?.data?.canDeleteSemester) === 1
 
   } catch (error) {
 
@@ -1449,6 +1469,74 @@ async function handleDeleteActivity(row) {
       error?.message ||
       '删除失败'
     )
+
+  }
+
+}
+
+
+async function handleDeleteSemester() {
+
+  if (!gradeSemester.value) {
+
+    ElMessage.warning('请先选择学期')
+
+    return
+  }
+
+  try {
+
+    await ElMessageBox.confirm(
+      `确定删除「${gradeSemester.value}」的全部成绩与排名吗？该学期的成绩和排名数据将不可恢复。`,
+      '删除学期成绩',
+      {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+      }
+    )
+
+  } catch (error) {
+
+    return
+
+  }
+
+  deletingSemester.value = true
+
+  try {
+
+    const res = await deletePovertyGradesBySemester(gradeSemester.value)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '删除失败')
+
+      return
+
+    }
+
+    ElMessage.success(res?.data?.message || '已删除')
+
+    gradeSemester.value = ''
+
+    gradeRows.value = []
+
+    await loadSemesters()
+
+    await loadGrades()
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '删除失败'
+    )
+
+  } finally {
+
+    deletingSemester.value = false
 
   }
 

@@ -121,6 +121,30 @@ public class PovertyCenterPermissionService {
         return canManagePoverty(userId);
     }
 
+    /**
+     * 是否可以删除整个学期的成绩（仅管理员）
+     *
+     * 删除学期成绩属于高危操作，只开放给系统管理员。
+     */
+    public boolean canDeleteGrades(Long userId) {
+
+        return userId != null
+                && scoreManagerPermissionService.isAdmin(userId);
+    }
+
+    public void requireGradeDeleter(Long userId) {
+
+        if (userId == null) {
+
+            throw new IllegalArgumentException("请先登录");
+        }
+
+        if (!canDeleteGrades(userId)) {
+
+            throw new SecurityException("只有管理员可以删除整个学期的成绩");
+        }
+    }
+
     public void requireGradeManager(Long userId) {
         if (userId == null) {
             throw new IllegalArgumentException("请先登录");
