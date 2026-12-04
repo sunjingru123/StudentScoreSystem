@@ -861,10 +861,26 @@ public class PovertyCenterService {
             String keyword
     ) {
 
+        return listActivities(userId, keyword, null);
+    }
+
+    public List<PovertyActivityVO> listActivities(
+            Long userId,
+            String keyword,
+            String activityName
+    ) {
+
         permissionService.requireManager(userId);
 
         LambdaQueryWrapper<PovertyActivity> wrapper =
                 new LambdaQueryWrapper<PovertyActivity>();
+
+        String activity = activityName == null ? "" : activityName.trim();
+
+        if (!activity.isEmpty()) {
+
+            wrapper.eq(PovertyActivity::getActivityName, activity);
+        }
 
         String kw = keyword == null ? "" : keyword.trim();
 
@@ -922,6 +938,241 @@ public class PovertyCenterService {
         }
 
         return list;
+    }
+
+    /**
+     * 已导入的活动名称列表（去重、倒序）
+     */
+    public List<String> listActivityNames(Long userId) {
+
+        permissionService.requireManager(userId);
+
+        List<PovertyActivity> rows = activityMapper.selectList(
+                new LambdaQueryWrapper<PovertyActivity>()
+                        .select(PovertyActivity::getActivityName)
+                        .groupBy(PovertyActivity::getActivityName)
+        );
+
+        List<String> names = new ArrayList<>();
+
+        if (rows == null) {
+            return names;
+        }
+
+        for (PovertyActivity row : rows) {
+
+            if (row.getActivityName() != null
+                    && !row.getActivityName().isBlank()) {
+
+                names.add(row.getActivityName());
+            }
+        }
+
+        names.sort(Comparator.reverseOrder());
+
+        return names;
+    }
+
+    /**
+     * 追加活动导入模板：学号 / 姓名 / 班级
+     */
+    public byte[] buildActivityAppendTemplate(Long userId) {
+
+        permissionService.requireManager(userId);
+
+        return buildWorkbook(
+                "活动参与学生",
+                new String[]{"学号", "姓名", "班级"},
+                new int[]{18, 14, 16},
+                new String[]{
+                        "1. 先在页面填写或选择活动名称、活动时间，再上传本表；",
+                        "2. 表内只填写该活动的参与学生：学号、姓名、班级；",
+                        "3. 学号必须存在于系统中，姓名填写时必须与系统一致；",
+                        "4. 同一学生同一活动同一时间重复导入会被拦截。"
+                }
+        );
+    }
+
+    /**
+     * 追加一场活动的参与学生（不影响已有记录）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> appendActivity(
+            Long userId,
+            String activityName,
+            String activityDate,
+            MultipartFile file
+    ) {
+
+        permissionService.requireManager(userId);
+
+        String name = activityName == null ? "" : activityName.trim();
+
+        if (name.isEmpty()) {
+
+            throw new IllegalArgumentException("请填写活动名称");
+        }
+
+        if (name.length() > 200) {
+
+            throw new IllegalArgumentException("活动名称不能超过 200 个字符");
+        }
+
+        LocalDate date = parseDate(activityDate);
+
+        if (activityDate != null
+                && !activityDate.isBlank()
+                && date == null) {
+
+            throw new IllegalArgumentException(
+                    "活动时间格式无法识别：" + activityDate
+            );
+        }
+
+        List<Map<String, String>> rows = readRows(file);
+
+        List<Map<String, Object>> errors = new ArrayList<>();
+
+        Set<String> seen = new HashSet<>();
+
+        int success = 0;
+
+        LocalDateTime now = LocalDateTime.now();
+
+        for (Map<String, String> row : rows) {
+
+            String studentNo = value(row, "no");
+            String realName = value(row, "name");
+
+            if (studentNo.isEmpty()) {
+
+                addError(errors, row, "学号不能为空");
+                continue;
+            }
+
+            SysUser student = findStudent(studentNo);
+
+            if (student == null) {
+
+                addError(errors, row, "系统中不存在该学号：" + studentNo);
+                continue;
+            }
+
+            if (!realName.isEmpty()
+                    && !realName.equals(student.getRealName())) {
+
+                addError(
+                        errors,
+                        row,
+                        "学号与姓名不一致：系统姓名是【"
+                                + student.getRealName()
+                                + "】"
+                );
+                continue;
+            }
+
+            String key = studentNo + "|" + name + "|"
+                    + (date == null ? "" : date.toString());
+
+            if (!seen.add(key)) {
+
+                addError(errors, row, "本次导入文件中该学生重复出现");
+                continue;
+            }
+
+            Long exists = activityMapper.selectCount(
+                    new LambdaQueryWrapper<PovertyActivity>()
+                            .eq(PovertyActivity::getStudentNo, studentNo)
+                            .eq(PovertyActivity::getActivityName, name)
+                            .eq(PovertyActivity::getActivityDate, date)
+            );
+
+            if (exists != null && exists > 0) {
+
+                addError(errors, row, "该学生在此活动下的记录已存在");
+                continue;
+            }
+
+            PovertyActivity entity = new PovertyActivity();
+
+            entity.setStudentId(student.getId());
+            entity.setStudentNo(studentNo);
+            entity.setRealName(student.getRealName());
+            entity.setClassName(
+                    value(row, "className").isEmpty()
+                            ? student.getClassName()
+                            : value(row, "className")
+            );
+            entity.setActivityName(name);
+            entity.setActivityDate(date);
+            entity.setImporterId(userId);
+            entity.setCreateTime(now);
+
+            if (activityMapper.insert(entity) > 0) {
+
+                success++;
+
+            } else {
+
+                addError(errors, row, "活动记录保存失败");
+            }
+
+            if (errors.size() >= MAX_ERRORS) {
+                break;
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("activityName", name);
+        result.put("totalCount", rows.size());
+        result.put("successCount", success);
+        result.put("failCount", errors.size());
+        result.put("errors", errors);
+        result.put(
+                "message",
+                "追加活动完成：成功 " + success
+                        + " 条，失败 " + errors.size() + " 条"
+        );
+
+        return result;
+    }
+
+    /**
+     * 删除单条活动参与记录
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> deleteActivity(Long userId, Long id) {
+
+        permissionService.requireManager(userId);
+
+        if (id == null) {
+
+            throw new IllegalArgumentException("缺少记录 ID");
+        }
+
+        PovertyActivity record = activityMapper.selectById(id);
+
+        if (record == null) {
+
+            throw new IllegalArgumentException("活动记录不存在");
+        }
+
+        activityMapper.deleteById(id);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        result.put("id", id);
+        result.put(
+                "message",
+                (record.getRealName() == null
+                        ? "该学生"
+                        : record.getRealName())
+                        + " 在「" + record.getActivityName()
+                        + "」中的参与记录已删除"
+        );
+
+        return result;
     }
 
     public List<PovertyAwardVO> listAwards(

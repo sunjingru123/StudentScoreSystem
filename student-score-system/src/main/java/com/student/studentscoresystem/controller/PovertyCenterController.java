@@ -203,6 +203,7 @@ public class PovertyCenterController {
     @GetMapping("/activities")
     public Result<List<PovertyActivityVO>> activities(
             @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "activityName", required = false) String activityName,
             HttpServletRequest request
     ) {
 
@@ -211,7 +212,93 @@ public class PovertyCenterController {
             return Result.success(
                     povertyCenterService.listActivities(
                             currentUserId(request),
-                            keyword
+                            keyword,
+                            activityName
+                    )
+            );
+
+        } catch (IllegalArgumentException | SecurityException e) {
+
+            return Result.fail(e.getMessage());
+        }
+    }
+
+    /**
+     * 已导入的活动名称（用于筛选）
+     */
+    @GetMapping("/activities/names")
+    public Result<List<String>> activityNames(
+            HttpServletRequest request
+    ) {
+
+        try {
+
+            return Result.success(
+                    povertyCenterService.listActivityNames(
+                            currentUserId(request)
+                    )
+            );
+
+        } catch (IllegalArgumentException | SecurityException e) {
+
+            return Result.fail(e.getMessage());
+        }
+    }
+
+    /**
+     * 追加活动：下载参与学生模板
+     */
+    @GetMapping("/activities/append/template")
+    public void activityAppendTemplate(
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws IOException {
+
+        download(
+                response,
+                "活动参与学生导入模板.xlsx",
+                () -> povertyCenterService.buildActivityAppendTemplate(
+                        currentUserId(request)
+                )
+        );
+    }
+
+    /**
+     * 追加活动：把表格里的学生追加到指定活动
+     */
+    @PostMapping("/activities/append")
+    public Result<Map<String, Object>> appendActivity(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "activityName", required = false) String activityName,
+            @RequestParam(value = "activityDate", required = false) String activityDate,
+            HttpServletRequest request
+    ) {
+
+        return runImport(
+                () -> povertyCenterService.appendActivity(
+                        currentUserId(request),
+                        activityName,
+                        activityDate,
+                        file
+                )
+        );
+    }
+
+    /**
+     * 删除单条活动参与记录
+     */
+    @DeleteMapping("/activities/{id}")
+    public Result<Map<String, Object>> deleteActivity(
+            @PathVariable("id") Long id,
+            HttpServletRequest request
+    ) {
+
+        try {
+
+            return Result.success(
+                    povertyCenterService.deleteActivity(
+                            currentUserId(request),
+                            id
                     )
             );
 

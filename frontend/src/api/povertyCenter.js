@@ -64,6 +64,30 @@ export function importPovertyActivities(formData) {
   })
 }
 
+/* 已导入的活动名称（用于活动筛选） */
+export function listPovertyActivityNames() {
+  return request.get('/povertyCenter/activities/names')
+}
+
+/* 追加活动：参与学生模板 */
+export function downloadPovertyActivityAppendTemplate() {
+  return request.get('/povertyCenter/activities/append/template', {
+    responseType: 'blob',
+  })
+}
+
+/* 追加活动：把学生表格追加到指定活动 */
+export function appendPovertyActivity(formData) {
+  return request.post('/povertyCenter/activities/append', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+/* 删除单条活动参与记录 */
+export function deletePovertyActivity(id) {
+  return request.delete(`/povertyCenter/activities/${id}`)
+}
+
 /* ---------------- 获奖情况 ---------------- */
 
 export function listPovertyAwards(params) {

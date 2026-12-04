@@ -508,6 +508,57 @@ class PovertyCenterServiceTest {
     }
 
     @Test
+    void appendActivityAddsRowsToGivenActivity() {
+
+        Map<String, Object> result =
+                service.appendActivity(
+                        USER_ID,
+                        "程序设计大赛",
+                        "2026-10-22",
+                        excel(
+                                new String[]{"学号", "姓名", "班级"},
+                                new String[]{"20240001", "张一", "2025级1班"}
+                        )
+                );
+
+        assertEquals(1, result.get("successCount"));
+
+        ArgumentCaptor<PovertyActivity> captor =
+                ArgumentCaptor.forClass(PovertyActivity.class);
+
+        verify(activityMapper).insert(captor.capture());
+
+        PovertyActivity saved = captor.getValue();
+
+        assertEquals("程序设计大赛", saved.getActivityName());
+        assertEquals(LocalDate.of(2026, 10, 22), saved.getActivityDate());
+        assertEquals("20240001", saved.getStudentNo());
+    }
+
+    @Test
+    void deleteActivityRemovesRecord() {
+
+        PovertyActivity record = new PovertyActivity();
+
+        record.setId(5L);
+        record.setRealName("张一");
+        record.setActivityName("程序设计大赛");
+
+        when(activityMapper.selectById(5L)).thenReturn(record);
+        when(activityMapper.deleteById(5L)).thenReturn(1);
+
+        Map<String, Object> result =
+                service.deleteActivity(USER_ID, 5L);
+
+        assertTrue(
+                String.valueOf(result.get("message"))
+                        .contains("参与记录已删除")
+        );
+
+        verify(activityMapper).deleteById(5L);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void listAwardsFiltersByProjectType() {
 

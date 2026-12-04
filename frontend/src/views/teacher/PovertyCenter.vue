@@ -231,6 +231,23 @@
 
           <div class="toolbar">
 
+            <el-select
+              v-model="activityFilter"
+              placeholder="全部活动"
+              clearable
+              filterable
+              allow-create
+              class="level-select"
+              @change="loadActivities"
+            >
+              <el-option
+                v-for="item in activityNames"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
+            </el-select>
+
             <el-input
               v-model="activityKeyword"
               placeholder="姓名 / 学号 / 活动名称"
@@ -264,6 +281,14 @@
                 导入活动情况
               </el-button>
             </el-upload>
+
+            <el-button
+              type="warning"
+              plain
+              @click="openAppendDialog"
+            >
+              追加活动
+            </el-button>
 
             <el-button @click="loadActivities">
               刷新
@@ -313,6 +338,25 @@
               label="贫困等级"
               width="110"
             />
+
+            <el-table-column
+              label="操作"
+              width="100"
+              fixed="right"
+            >
+              <template #default="{ row }">
+
+                <el-button
+                  size="small"
+                  type="danger"
+                  plain
+                  @click="handleDeleteActivity(row)"
+                >
+                  删除
+                </el-button>
+
+              </template>
+            </el-table-column>
           </el-table>
 
         </el-tab-pane>
@@ -713,6 +757,120 @@
     </el-card>
 
 
+    <!-- 追加活动 -->
+
+    <el-dialog
+      v-model="appendVisible"
+      title="追加活动"
+      width="560px"
+    >
+
+      <el-form label-width="90px">
+
+        <el-form-item
+          label="活动名称"
+          required
+        >
+
+          <el-select
+            v-model="appendName"
+            placeholder="选择已有活动，或直接输入新活动名称"
+            filterable
+            allow-create
+            default-first-option
+            class="full"
+          >
+
+            <el-option
+              v-for="item in activityNames"
+              :key="item"
+              :label="item"
+              :value="item"
+            />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="活动时间">
+
+          <el-date-picker
+            v-model="appendDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选择活动日期（可不填）"
+            class="full"
+          />
+
+        </el-form-item>
+
+        <el-form-item
+          label="学生名单"
+          required
+        >
+
+          <div class="append-actions">
+
+            <el-button
+              type="primary"
+              plain
+              :loading="downloading"
+              @click="downloadAppendTemplate"
+            >
+              下载模板
+            </el-button>
+
+            <el-upload
+              action=""
+              :auto-upload="false"
+              :show-file-list="false"
+              accept=".xlsx,.xls"
+              :on-change="handleAppendFileChange"
+            >
+              <el-button
+                type="success"
+                plain
+              >
+                选择表格
+              </el-button>
+            </el-upload>
+
+          </div>
+
+          <div
+            v-if="appendFile"
+            class="hint"
+          >
+            已选择：{{ appendFile.name }}
+          </div>
+
+          <div class="hint">
+            表格列：学号、姓名、班级；表中学生将追加到上面的活动，不影响已有记录。
+          </div>
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="appendVisible = false">
+          取消
+        </el-button>
+
+        <el-button
+          type="primary"
+          :loading="appending"
+          @click="submitAppendActivity"
+        >
+          确认追加
+        </el-button>
+
+      </template>
+
+    </el-dialog>
+
+
     <!-- 导入结果 -->
 
     <el-dialog
@@ -783,6 +941,10 @@ import {
   listPovertyActivities,
   downloadPovertyActivitiesTemplate,
   importPovertyActivities,
+  listPovertyActivityNames,
+  downloadPovertyActivityAppendTemplate,
+  appendPovertyActivity,
+  deletePovertyActivity,
   listPovertyAwards,
   listPovertyGrades,
   listPovertyGradeSemesters,
@@ -839,6 +1001,23 @@ const activityLoading = ref(false)
 const activityKeyword = ref('')
 
 const activityRows = ref([])
+
+/* 活动筛选：选中某个活动名称 */
+const activityFilter = ref('')
+
+/* 已导入的活动名称（筛选 + 追加活动下拉） */
+const activityNames = ref([])
+
+/* 追加活动弹窗 */
+const appendVisible = ref(false)
+
+const appending = ref(false)
+
+const appendName = ref('')
+
+const appendDate = ref('')
+
+const appendFile = ref(null)
 
 
 /* ---------------- 获奖情况 ---------------- */
@@ -947,6 +1126,7 @@ async function loadActivities() {
 
     const res = await listPovertyActivities({
       keyword: activityKeyword.value || undefined,
+      activityName: activityFilter.value || undefined,
     })
 
     activityRows.value = Array.isArray(res?.data) ? res.data : []
@@ -1035,6 +1215,240 @@ async function loadInnovation() {
   } finally {
 
     innovationLoading.value = false
+
+  }
+
+}
+
+
+async function loadActivityNames() {
+
+  try {
+
+    const res = await listPovertyActivityNames()
+
+    activityNames.value = Array.isArray(res?.data) ? res.data : []
+
+  } catch (error) {
+
+    activityNames.value = []
+
+  }
+
+}
+
+
+/* =========================================================
+ * 追加活动 / 删除单条活动记录
+ * ========================================================= */
+
+function openAppendDialog() {
+
+  appendName.value = ''
+
+  appendDate.value = ''
+
+  appendFile.value = null
+
+  appendVisible.value = true
+
+  loadActivityNames()
+
+}
+
+
+function handleAppendFileChange(file) {
+
+  appendFile.value = file || null
+
+}
+
+
+async function downloadAppendTemplate() {
+
+  downloading.value = true
+
+  try {
+
+    const response = await downloadPovertyActivityAppendTemplate()
+
+    if (
+      response instanceof Blob &&
+      (response.type || '').includes('json')
+    ) {
+
+      let message = '下载模板失败'
+
+      try {
+
+        const data = JSON.parse(await response.text())
+
+        message = data?.message || message
+
+      } catch (e) {
+
+        // 保持默认提示
+
+      }
+
+      ElMessage.error(message)
+
+      return
+
+    }
+
+    const blob = new Blob(
+      [response?.data || response],
+      { type: XLSX_MIME },
+    )
+
+    const url = window.URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+
+    link.href = url
+
+    link.download = '活动参与学生导入模板.xlsx'
+
+    document.body.appendChild(link)
+
+    link.click()
+
+    document.body.removeChild(link)
+
+    window.URL.revokeObjectURL(url)
+
+  } catch (error) {
+
+    ElMessage.error(error?.message || '下载模板失败')
+
+  } finally {
+
+    downloading.value = false
+
+  }
+
+}
+
+
+async function submitAppendActivity() {
+
+  if (!appendName.value || !appendName.value.trim()) {
+
+    ElMessage.warning('请填写或选择活动名称')
+
+    return
+  }
+
+  if (!appendFile.value || !appendFile.value.raw) {
+
+    ElMessage.warning('请选择学生名单表格')
+
+    return
+  }
+
+  appending.value = true
+
+  try {
+
+    const formData = new FormData()
+
+    formData.append('file', appendFile.value.raw)
+
+    formData.append('activityName', appendName.value.trim())
+
+    if (appendDate.value) {
+      formData.append('activityDate', appendDate.value)
+    }
+
+    const res = await appendPovertyActivity(formData)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '追加活动失败')
+
+      return
+
+    }
+
+    const data = res?.data || {}
+
+    importMessage.value = data.message || '追加完成'
+
+    importErrors.value = Array.isArray(data.errors) ? data.errors : []
+
+    importVisible.value = true
+
+    appendVisible.value = false
+
+    ElMessage.success(importMessage.value)
+
+    await refresh('activities')
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '追加活动失败'
+    )
+
+  } finally {
+
+    appending.value = false
+
+  }
+
+}
+
+
+async function handleDeleteActivity(row) {
+
+  if (!row) {
+    return
+  }
+
+  try {
+
+    await ElMessageBox.confirm(
+      `确定删除「${row.realName}」在「${row.activityName}」中的参与记录吗？`,
+      '删除活动记录',
+      {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+      }
+    )
+
+  } catch (error) {
+
+    return
+
+  }
+
+  try {
+
+    const res = await deletePovertyActivity(row.id)
+
+    if (Number(res?.code) !== 200) {
+
+      ElMessage.error(res?.message || '删除失败')
+
+      return
+
+    }
+
+    ElMessage.success(res?.data?.message || '已删除')
+
+    await refresh('activities')
+
+  } catch (error) {
+
+    ElMessage.error(
+      error?.response?.data?.message ||
+      error?.message ||
+      '删除失败'
+    )
 
   }
 
@@ -1370,6 +1784,7 @@ async function refresh(kind) {
 
   } else if (kind === 'activities') {
     await loadActivities()
+    await loadActivityNames()
 
   } else if (kind === 'grades') {
     await loadSemesters()
@@ -1437,6 +1852,7 @@ onMounted(async () => {
       : [
         loadStudents(),
         loadActivities(),
+        loadActivityNames(),
         loadAwards(),
         loadResearch(),
         loadInnovation(),
@@ -1496,6 +1912,17 @@ onMounted(async () => {
 .hint {
   font-size: 12px;
   color: #909399;
+}
+
+.full {
+  width: 100%;
+}
+
+.append-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
 }
 
 .rank-hint {
