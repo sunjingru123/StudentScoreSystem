@@ -737,6 +737,29 @@
 
 
         <!-- ================================================== -->
+        <!-- 次数（同一项目发生多次时填写） -->
+        <!-- ================================================== -->
+
+        <el-form-item label="次数">
+
+          <el-input-number
+            v-model="departmentForm.times"
+            :min="1"
+            :max="99"
+            :step="1"
+            controls-position="right"
+            style="width: 160px"
+          />
+
+          <span class="form-tip">
+            默认为 1 次；本次合计 {{ timesTotalText }}
+          </span>
+
+        </el-form-item>
+
+
+
+        <!-- ================================================== -->
         <!-- 新活动：手动填写类型与分值 -->
         <!-- ================================================== -->
 
@@ -2310,6 +2333,12 @@ const departmentForm = reactive({
 
   studentIds: [],
 
+  /*
+   * 同一项目的发生次数（不填默认 1 次）
+   * 最终总分 = 项目分值 × 次数
+   */
+  times: 1,
+
 
   /*
    * 下面是「新活动（非固定活动）」专用：
@@ -2590,6 +2619,41 @@ const isNewActivity = computed(() => {
 })
 
 const NEW_ACTIVITY_VALUE = '__NEW_ACTIVITY__'
+
+
+/*
+ * 本次申报合计分值 = 项目分值 × 次数
+ */
+const timesTotalText = computed(() => {
+
+  const times = Number(departmentForm.times) || 1
+
+  if (isNewActivity.value) {
+
+    const unit = Number(departmentForm.newScore || 0)
+
+    if (!unit) {
+      return '—'
+    }
+
+    const sign = Number(departmentForm.newScoreType) === -1 ? '-' : '+'
+
+    return sign + (unit * times).toFixed(2).replace(/\.00$/, '') + ' 分'
+  }
+
+  const template = selectedTemplate.value
+
+  if (!template) {
+    return '—'
+  }
+
+  const unit = Number(template.score || 0)
+
+  const sign = isDeduct(template) ? '-' : '+'
+
+  return sign + (unit * times).toFixed(2).replace(/\.00$/, '') + ' 分'
+
+})
 
 
 
@@ -5304,6 +5368,12 @@ async function submitOneStudent(studentId) {
       departmentForm.templateId,
 
       /*
+       * 同一项目发生次数，不填默认 1
+       */
+      times:
+      Number(departmentForm.times) || 1,
+
+      /*
        * 凭证材料（可选）
        */
 
@@ -5407,6 +5477,9 @@ function resetDepartment() {
   departmentForm.templateId = null
 
 
+  departmentForm.times = 1
+
+
   departmentForm.evidenceUrl = ''
 
 
@@ -5455,6 +5528,8 @@ function resetDepartment() {
 function resetDepartmentAfterSubmit() {
 
   departmentForm.studentIds = []
+
+  departmentForm.times = 1
 
   departmentForm.evidenceUrl = ''
 

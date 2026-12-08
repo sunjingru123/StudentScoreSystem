@@ -27,4 +27,12 @@ public class DepartmentScoreApplyAddDTO {
      * 证明材料地址
      */
     private String evidenceUrl;
+
+    /**
+     * 同一项目的发生次数
+     *
+     * 不传或为 null 时按 1 次处理，
+     * 最终分 = 模板分值 × 次数。
+     */
+    private Integer times;
 }

@@ -192,6 +192,31 @@ public class DepartmentScoreApplyController {
     }
 
 
+    /**
+     * 次数 > 1 时在说明后追加计次备注，便于审核时查看
+     */
+    private String buildTimesDescription(
+            String description,
+            int times
+    ) {
+
+        if (times <= 1) {
+
+            return description;
+        }
+
+        String base = description == null || description.isBlank()
+                ? ""
+                : description.trim() + "；";
+
+        String text = base + "本次计 " + times + " 次";
+
+        return text.length() > 1000
+                ? text.substring(0, 1000)
+                : text;
+    }
+
+
     /*
      * =========================================================
      * 组织申报权限
@@ -509,6 +534,19 @@ public class DepartmentScoreApplyController {
 
 
         /*
+         * 次数：不填默认 1 次
+         */
+        int times = dto.getTimes() == null ? 1 : dto.getTimes();
+
+        if (times < 1 || times > 99) {
+
+            return Result.fail(
+                    "次数必须在 1 - 99 之间"
+            );
+        }
+
+
+        /*
          * 这里不做「同一学生 + 同一项目」判重：
          * 一个加减分项目（例如「课堂考勤旷课」）
          * 在同一学期内可以发生多次，每次都应各成一条申报。
@@ -551,9 +589,14 @@ public class DepartmentScoreApplyController {
 
         /*
          * 申报表中的 score 永远保存正数
+         *
+         * 分 = 模板分值 × 次数
          */
         apply.setScore(
                 template.getScore()
+                        .multiply(
+                                BigDecimal.valueOf(times)
+                        )
         );
 
 
@@ -563,7 +606,10 @@ public class DepartmentScoreApplyController {
 
 
         apply.setDescription(
-                template.getDescription()
+                buildTimesDescription(
+                        template.getDescription(),
+                        times
+                )
         );
 
 
