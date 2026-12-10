@@ -47,6 +47,7 @@ public final class OrgPositionLevel {
     private static final List<String> LEADER_TITLES =
             List.of(
                     "部长",
+                    "正部",
                     "站长",
                     "理事长",
                     "主席",
@@ -56,6 +57,7 @@ public final class OrgPositionLevel {
     private static final List<String> DEPUTY_TITLES =
             List.of(
                     "副部长",
+                    "副部",
                     "副站长",
                     "副理事长",
                     "副主席",
@@ -159,8 +161,21 @@ public final class OrgPositionLevel {
 
         String level = relation.getPositionLevel();
 
-        if (level != null && !level.isBlank()) {
-            return level;
+        if (level != null) {
+
+            String normalized = level.trim();
+
+            /*
+             * 只有合法的层级值才直接使用；
+             * 其它值（旧数据、别名）回退到职位名称重新推导，
+             * 避免多重身份中某一条关系被误判为普通成员。
+             */
+            if (LEVEL_LEADER.equals(normalized)
+                    || LEVEL_DEPUTY.equals(normalized)
+                    || LEVEL_MEMBER.equals(normalized)) {
+
+                return normalized;
+            }
         }
 
         return resolveLevelOrDefault(

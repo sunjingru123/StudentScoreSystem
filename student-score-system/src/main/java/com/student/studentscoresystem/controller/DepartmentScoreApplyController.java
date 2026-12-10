@@ -1527,14 +1527,6 @@ public class DepartmentScoreApplyController {
                                         (short) 1
                                 )
 
-                                .in(
-                                        SysUserDepartment::getPositionLevel,
-                                        List.of(
-                                                "副部长",
-                                                "部长"
-                                        )
-                                )
-
                                 .orderByAsc(
                                         SysUserDepartment::getDepartmentId
                                 )
@@ -2104,14 +2096,6 @@ public class DepartmentScoreApplyController {
                                 .eq(
                                         SysUserDepartment::getStatus,
                                         (short) 1
-                                )
-
-                                .in(
-                                        SysUserDepartment::getPositionLevel,
-                                        List.of(
-                                                "副部长",
-                                                "部长"
-                                        )
                                 )
                 );
 

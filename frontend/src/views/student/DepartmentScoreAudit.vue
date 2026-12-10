@@ -254,7 +254,8 @@
 
 import {
   ref,
-  onMounted
+  onMounted,
+  onBeforeUnmount
 } from 'vue'
 
 import {
@@ -272,6 +273,9 @@ const list =
 const loading =
   ref(false)
 
+/* 待审核列表定时刷新（30 秒） */
+let auditTimer = null
+
 
 // =========================================================
 // 获取部门审核数据
@@ -285,7 +289,7 @@ async function load() {
 
     const res =
       await request.get(
-        '/departmentScore/pending'
+        '/departmentScoreApply/audit/list'
       )
 
 
@@ -386,16 +390,11 @@ async function audit(
 
   try {
 
-    await request.post(
-      '/departmentScore/audit',
+    await request.put(
+      `/departmentScoreApply/audit/${row.id}`,
       {
-
-        id:
-        row.id,
-
         status:
         status
-
       }
     )
 
@@ -431,6 +430,36 @@ async function audit(
 onMounted(() => {
 
   load()
+
+  auditTimer = window.setInterval(
+    () => {
+
+      if (document.visibilityState !== 'visible') {
+        return
+      }
+
+      if (loading.value) {
+        return
+      }
+
+      load()
+
+    },
+    30000
+  )
+
+})
+
+
+onBeforeUnmount(() => {
+
+  if (auditTimer) {
+
+    window.clearInterval(auditTimer)
+
+    auditTimer = null
+
+  }
 
 })
 

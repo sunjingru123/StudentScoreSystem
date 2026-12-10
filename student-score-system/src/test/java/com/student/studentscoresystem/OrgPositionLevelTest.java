@@ -189,4 +189,30 @@ class OrgPositionLevelTest {
                 OrgPositionLevel.levelOf(relation)
         );
     }
+
+    @Test
+    void levelOfIgnoresInvalidLevelAndUsesPositionTitle() {
+
+        SysUserDepartment relation =
+                new SysUserDepartment();
+
+        relation.setPosition("副部");
+
+        /* position_level 写了异常值，不应该把人误判为干事 */
+        relation.setPositionLevel("未知层级");
+
+        assertEquals(
+                OrgPositionLevel.LEVEL_DEPUTY,
+                OrgPositionLevel.levelOf(relation)
+        );
+    }
+
+    @Test
+    void shortTitlesMapToDeputyLevel() {
+
+        assertEquals(
+                OrgPositionLevel.LEVEL_DEPUTY,
+                OrgPositionLevel.resolveLevel("副部")
+        );
+    }
 }

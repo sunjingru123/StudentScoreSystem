@@ -137,7 +137,7 @@
 
           <p>
             你是组织负责人，可以审核本组织（含大社团旗下小社团）其他成员提交的
-            学生加减分申报。
+            学生加减分申报。列表每 30 秒自动刷新。
           </p>
 
         </div>
@@ -2234,6 +2234,7 @@ import {
   computed,
   watch,
   onMounted,
+  onBeforeUnmount,
 } from 'vue'
 
 import {
@@ -5875,6 +5876,76 @@ async function loadMyApply() {
 
 }
 /* ====================================================== */
+/* 待审核列表自动刷新 */
+/* ====================================================== */
+
+/*
+ * 组织负责人（部长 / 副部长）的待审核列表：
+ * 每 30 秒自动拉一次，无需手动点「刷新」；
+ * 页面重新可见时也会立即刷新。
+ */
+
+const AUDIT_REFRESH_INTERVAL = 30000
+
+let auditTimer = null
+
+
+function startAuditAutoRefresh() {
+
+  stopAuditAutoRefresh()
+
+  auditTimer = window.setInterval(
+    () => {
+
+      if (document.visibilityState !== 'visible') {
+        return
+      }
+
+      if (auditLoading.value) {
+        return
+      }
+
+      if (!permission.canDepartmentAudit) {
+        return
+      }
+
+      loadAuditList()
+
+    },
+    AUDIT_REFRESH_INTERVAL,
+  )
+
+}
+
+
+function stopAuditAutoRefresh() {
+
+  if (auditTimer) {
+
+    window.clearInterval(auditTimer)
+
+    auditTimer = null
+
+  }
+
+}
+
+
+function handleVisibilityChange() {
+
+  if (
+    document.visibilityState === 'visible' &&
+    permission.canDepartmentAudit
+  ) {
+
+    loadAuditList()
+
+  }
+
+}
+
+
+/* ====================================================== */
 /* 页面初始化 */
 /* ====================================================== */
 
@@ -5912,7 +5983,26 @@ onMounted(async () => {
 
     await loadAuditList()
 
+    startAuditAutoRefresh()
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibilityChange,
+    )
+
   }
+
+})
+
+
+onBeforeUnmount(() => {
+
+  stopAuditAutoRefresh()
+
+  document.removeEventListener(
+    'visibilitychange',
+    handleVisibilityChange,
+  )
 
 })
 
