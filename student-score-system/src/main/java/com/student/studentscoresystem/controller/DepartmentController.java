@@ -4,15 +4,23 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.studentscoresystem.common.Result;
 import com.student.studentscoresystem.annotation.RequireRole;
 import com.student.studentscoresystem.entity.Department;
+import com.student.studentscoresystem.entity.DepartmentScoreApply;
+import com.student.studentscoresystem.entity.DepartmentScoreTemplate;
 import com.student.studentscoresystem.entity.SysDepartment;
+import com.student.studentscoresystem.entity.SysUserDepartment;
 import com.student.studentscoresystem.mapper.DepartmentMapper;
+import com.student.studentscoresystem.mapper.DepartmentScoreApplyMapper;
+import com.student.studentscoresystem.mapper.DepartmentScoreTemplateMapper;
 import com.student.studentscoresystem.mapper.SysDepartmentMapper;
+import com.student.studentscoresystem.mapper.SysUserDepartmentMapper;
 import com.student.studentscoresystem.utils.OrgPositionLevel;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/department")
@@ -22,12 +30,24 @@ public class DepartmentController {
 
     private final SysDepartmentMapper sysDepartmentMapper;
 
+    private final SysUserDepartmentMapper userDepartmentMapper;
+
+    private final DepartmentScoreApplyMapper departmentScoreApplyMapper;
+
+    private final DepartmentScoreTemplateMapper departmentScoreTemplateMapper;
+
     public DepartmentController(
             DepartmentMapper departmentMapper,
-            SysDepartmentMapper sysDepartmentMapper
+            SysDepartmentMapper sysDepartmentMapper,
+            SysUserDepartmentMapper userDepartmentMapper,
+            DepartmentScoreApplyMapper departmentScoreApplyMapper,
+            DepartmentScoreTemplateMapper departmentScoreTemplateMapper
     ) {
         this.departmentMapper = departmentMapper;
         this.sysDepartmentMapper = sysDepartmentMapper;
+        this.userDepartmentMapper = userDepartmentMapper;
+        this.departmentScoreApplyMapper = departmentScoreApplyMapper;
+        this.departmentScoreTemplateMapper = departmentScoreTemplateMapper;
     }
 
     /**
@@ -290,6 +310,112 @@ public class DepartmentController {
         syncSysDepartment(department.getName(), department.getName(), (short) 1);
 
         return Result.success(null);
+    }
+
+    /**
+     * 删除部门（同时移除部门成员身份）
+     *
+     * 保护规则：
+     * 1. 存在下属小社团时不允许删除，先删除或迁移下属组织；
+     * 2. 已产生加减分申报记录时不允许删除，避免历史数据归属丢失，请改用停用；
+     * 3. 删除时一并清理 sys_user_department 成员关系与部门自有的加减分项目模板。
+     */
+    @DeleteMapping("/{id}")
+    @RequireRole("管理员")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<Map<String, Object>> delete(
+            @PathVariable Long id
+    ) {
+
+        Department department =
+                departmentMapper.selectById(id);
+
+        if (department == null) {
+
+            return Result.error("部门不存在");
+        }
+
+        Long children =
+                departmentMapper.selectCount(
+                        new LambdaQueryWrapper<Department>()
+                                .eq(
+                                        Department::getParentId,
+                                        id
+                                )
+                );
+
+        if (children != null && children > 0) {
+
+            return Result.fail(
+                    "该组织下还有 " + children + " 个下属小社团，请先删除或迁移后再删除"
+            );
+        }
+
+        Long applies =
+                departmentScoreApplyMapper.selectCount(
+                        new LambdaQueryWrapper<DepartmentScoreApply>()
+                                .eq(
+                                        DepartmentScoreApply::getDepartmentId,
+                                        id
+                                )
+                );
+
+        if (applies != null && applies > 0) {
+
+            return Result.fail(
+                    "该组织已有加减分申报记录（" + applies + " 条），不能删除，请改用停用"
+            );
+        }
+
+        /*
+         * 删除部门成员身份（学生端的部门身份）
+         */
+        int removedMembers =
+                userDepartmentMapper.delete(
+                        new LambdaQueryWrapper<SysUserDepartment>()
+                                .eq(
+                                        SysUserDepartment::getDepartmentId,
+                                        id
+                                )
+                );
+
+        /*
+         * 删除该组织自有的加减分项目模板
+         */
+        int removedTemplates =
+                departmentScoreTemplateMapper.delete(
+                        new LambdaQueryWrapper<DepartmentScoreTemplate>()
+                                .eq(
+                                        DepartmentScoreTemplate::getDepartmentId,
+                                        id
+                                )
+                );
+
+        /*
+         * 旧镜像表停用，避免被其它模块继续引用
+         */
+        syncSysDepartment(
+                department.getName(),
+                department.getName(),
+                (short) 0
+        );
+
+        departmentMapper.deleteById(id);
+
+        Map<String, Object> result =
+                new LinkedHashMap<>();
+
+        result.put("id", id);
+        result.put("name", department.getName());
+        result.put("removedMembers", removedMembers);
+        result.put("removedTemplates", removedTemplates);
+        result.put(
+                "message",
+                "已删除组织「" + department.getName()
+                        + "」，同时移除成员身份 " + removedMembers + " 条"
+        );
+
+        return Result.success(result);
     }
 
     private String normalizeName(String name) {

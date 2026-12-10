@@ -20,6 +20,10 @@ export function disableDepartment(id) {
   return request.put(`/department/${id}/disable`)
 }
 
+export function deleteDepartment(id) {
+  return request.delete(`/department/${id}`)
+}
+
 export function getDepartmentMembers(departmentId) {
   return request.get(`/department-member/department/${departmentId}`)
 }

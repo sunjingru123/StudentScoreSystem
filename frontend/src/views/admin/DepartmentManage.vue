@@ -72,6 +72,12 @@
                   >
                     {{ Number(scope.row.status) === 1 ? '停用' : '启用' }}
                   </el-dropdown-item>
+                  <el-dropdown-item
+                    command="delete"
+                    divided
+                  >
+                    删除
+                  </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -91,6 +97,11 @@
                 type="success"
                 @click="changeStatus(scope.row, true)"
               >启用</el-button>
+              <el-button
+                link
+                type="danger"
+                @click="deleteDepartmentRow(scope.row)"
+              >删除</el-button>
             </template>
           </template>
         </el-table-column>
@@ -235,6 +246,7 @@ import { ArrowDown, Plus } from '@element-plus/icons-vue'
 import {
   addDepartment,
   addDepartmentMember,
+  deleteDepartment,
   disableDepartment,
   enableDepartment,
   getDepartmentManageList,
@@ -396,6 +408,10 @@ function handleRowAction(command, row) {
   if (command === 'disable') {
     changeStatus(row, false)
   }
+
+  if (command === 'delete') {
+    deleteDepartmentRow(row)
+  }
 }
 
 async function submitForm() {
@@ -457,6 +473,45 @@ async function changeStatus(row, enabled) {
       console.error(`${action}部门失败：`, error)
       ElMessage.error(`${action}部门失败`)
     }
+  }
+}
+
+/* ========================= */
+/* 删除组织 */
+/* ========================= */
+
+async function deleteDepartmentRow(row) {
+  if (!row) return
+
+  try {
+    await ElMessageBox.confirm(
+      `确定删除组织「${row.name}」吗？删除后该组织的所有成员身份（学生端部门身份）会一并移除，且不可恢复。`,
+      '删除组织',
+      {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消'
+      }
+    )
+  } catch (error) {
+    return
+  }
+
+  try {
+    const res = await deleteDepartment(row.id)
+
+    if (Number(res?.code) !== 200) {
+      ElMessage.error(res?.message || '删除失败')
+      return
+    }
+
+    ElMessage.success(res?.data?.message || '组织已删除')
+    await loadDepartments()
+  } catch (error) {
+    console.error('删除组织失败：', error)
+    ElMessage.error(
+      error?.response?.data?.message || error?.message || '删除失败'
+    )
   }
 }
 
