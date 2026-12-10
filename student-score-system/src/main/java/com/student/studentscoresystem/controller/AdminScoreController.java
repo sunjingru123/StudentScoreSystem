@@ -8,11 +8,13 @@ import com.student.studentscoresystem.dto.ScoreRecordOperationDTO;
 import com.student.studentscoresystem.entity.ScoreRecord;
 import com.student.studentscoresystem.entity.ScoreRecordOperationLog;
 import com.student.studentscoresystem.entity.SysUser;
+import com.student.studentscoresystem.entity.SysSemester;
 import com.student.studentscoresystem.entity.ScoreModifyLog;
 import com.student.studentscoresystem.mapper.ScoreRecordMapper;
 import com.student.studentscoresystem.mapper.ScoreRecordOperationLogMapper;
 import com.student.studentscoresystem.mapper.ScoreModifyLogMapper;
 import com.student.studentscoresystem.mapper.SysUserMapper;
+import com.student.studentscoresystem.mapper.SysSemesterMapper;
 import com.student.studentscoresystem.service.ScoreProjectNameResolver;
 import com.student.studentscoresystem.service.ScoreManagerPermissionService;
 import com.student.studentscoresystem.service.ScoreRecordManageService;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import com.student.studentscoresystem.utils.ClassNameUtils;
+import com.student.studentscoresystem.utils.ScoreWeekCalculator;
 
 @RestController
 @RequestMapping("/admin/score")
@@ -38,6 +41,7 @@ public class AdminScoreController {
     private final ScoreModifyLogMapper scoreModifyLogMapper;
     private final ScoreManagerPermissionService scoreManagerPermissionService;
     private final ScoreRecordManageService scoreRecordManageService;
+    private final SysSemesterMapper sysSemesterMapper;
 
 
     public AdminScoreController(
@@ -47,7 +51,8 @@ public class AdminScoreController {
             ScoreRecordOperationLogMapper operationLogMapper,
             ScoreModifyLogMapper scoreModifyLogMapper,
             ScoreManagerPermissionService scoreManagerPermissionService,
-            ScoreRecordManageService scoreRecordManageService
+            ScoreRecordManageService scoreRecordManageService,
+            SysSemesterMapper sysSemesterMapper
     ) {
         this.scoreRecordMapper = scoreRecordMapper;
         this.scoreProjectNameResolver = scoreProjectNameResolver;
@@ -56,6 +61,7 @@ public class AdminScoreController {
         this.scoreModifyLogMapper = scoreModifyLogMapper;
         this.scoreManagerPermissionService = scoreManagerPermissionService;
         this.scoreRecordManageService = scoreRecordManageService;
+        this.sysSemesterMapper = sysSemesterMapper;
     }
 
     private Long getCurrentUserId(HttpServletRequest request) {
@@ -111,6 +117,23 @@ public class AdminScoreController {
         ScoreProjectNameResolver.PreloadedNames names =
                 scoreProjectNameResolver.preload(records);
 
+        /*
+         * 当前学期用于推算「第 X 周」，
+         * 与导出使用同一套规则。
+         */
+        SysSemester currentSemester =
+                sysSemesterMapper.selectOne(
+                        new LambdaQueryWrapper<SysSemester>()
+                                .eq(
+                                        SysSemester::getStatus,
+                                        (short) 1
+                                )
+                                .orderByDesc(
+                                        SysSemester::getStartDate
+                                )
+                                .last("LIMIT 1")
+                );
+
         List<AdminScoreDetailVO> result = new ArrayList<>();
 
         for (ScoreRecord record : records) {
@@ -135,6 +158,13 @@ public class AdminScoreController {
             vo.setStatus(record.getStatus());
             vo.setAdminHidden(record.getAdminHidden());
             vo.setCreateTime(record.getCreateTime());
+
+            vo.setWeek(
+                    ScoreWeekCalculator.resolveWeek(
+                            currentSemester,
+                            record.getCreateTime()
+                    )
+            );
 
             result.add(vo);
         }

@@ -75,4 +75,11 @@ public class AdminScoreDetailVO {
      * 创建时间
      */
     private LocalDateTime createTime;
+
+    /**
+     * 该成绩属于当前学期的第几周
+     *
+     * 由学期开始日期动态推算，学期未配置开始日期时为 null。
+     */
+    private Integer week;
 }

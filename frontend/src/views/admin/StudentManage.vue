@@ -465,6 +465,21 @@
         />
 
 
+        <!-- 周次 -->
+
+        <el-table-column
+          label="周次"
+          width="90"
+          align="center"
+        >
+
+          <template #default="{ row }">
+            {{ row.week ? '第' + row.week + '周' : '-' }}
+          </template>
+
+        </el-table-column>
+
+
         <!-- 分数 -->
 
         <el-table-column
