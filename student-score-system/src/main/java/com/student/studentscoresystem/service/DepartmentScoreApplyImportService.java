@@ -1005,12 +1005,23 @@ public class DepartmentScoreApplyImportService {
          */
         apply.setEvidenceUrl(null);
 
-        apply.setStatus(
+        short initialStatus =
                 DepartmentScoreReviewRules.initialStatus(
                         org,
                         applicantLevel
-                )
-        );
+                );
+
+        /*
+         * 组织内没有其他在任正副职时跳过组织初审，
+         * 避免导入的申报永远无人可审。
+         */
+        if (initialStatus == 0
+                && !hasOtherApprover(departmentId, applicantId)) {
+
+            initialStatus = 1;
+        }
+
+        apply.setStatus(initialStatus);
 
         apply.setBigClubStatus(
                 DepartmentScoreReviewRules.initialBigClubStatus(
@@ -1882,4 +1893,59 @@ public class DepartmentScoreApplyImportService {
         return value == null
                 || value.trim().isEmpty();
     }
+
+    /**
+     * 组织内是否存在除申请人以外的在任正副职
+     */
+    private boolean hasOtherApprover(
+            Long departmentId,
+            Long applicantId
+    ) {
+
+        if (departmentId == null) {
+
+            return false;
+        }
+
+        List<SysUserDepartment> relations =
+                userDepartmentMapper.selectList(
+                        new LambdaQueryWrapper<SysUserDepartment>()
+                                .eq(
+                                        SysUserDepartment::getDepartmentId,
+                                        departmentId
+                                )
+                                .eq(
+                                        SysUserDepartment::getStatus,
+                                        (short) 1
+                                )
+                );
+
+        if (relations == null || relations.isEmpty()) {
+
+            return false;
+        }
+
+        for (SysUserDepartment relation : relations) {
+
+            if (relation == null) {
+                continue;
+            }
+
+            if (applicantId != null
+                    && applicantId.equals(relation.getUserId())) {
+
+                continue;
+            }
+
+            if (OrgPositionLevel.isLeaderOrDeputy(
+                    OrgPositionLevel.levelOf(relation)
+            )) {
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 }

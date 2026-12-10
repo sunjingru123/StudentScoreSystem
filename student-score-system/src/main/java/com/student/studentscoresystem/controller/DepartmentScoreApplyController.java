@@ -193,6 +193,60 @@ public class DepartmentScoreApplyController {
 
 
     /**
+     * 组织内是否存在除申请人以外的在任正职 / 副职
+     */
+    private boolean hasOtherApprover(
+            Long departmentId,
+            Long applicantId
+    ) {
+
+        if (departmentId == null) {
+
+            return false;
+        }
+
+        List<SysUserDepartment> relations =
+                userDepartmentMapper.selectList(
+                        new LambdaQueryWrapper<SysUserDepartment>()
+                                .eq(
+                                        SysUserDepartment::getDepartmentId,
+                                        departmentId
+                                )
+                                .eq(
+                                        SysUserDepartment::getStatus,
+                                        (short) 1
+                                )
+                );
+
+        if (relations == null || relations.isEmpty()) {
+
+            return false;
+        }
+
+        for (SysUserDepartment relation : relations) {
+
+            if (relation == null) {
+                continue;
+            }
+
+            if (applicantId != null
+                    && applicantId.equals(relation.getUserId())) {
+
+                continue;
+            }
+
+            if (OrgPositionLevel.isLeaderOrDeputy(
+                    OrgPositionLevel.levelOf(relation)
+            )) {
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * 次数 > 1 时在说明后追加计次备注，便于审核时查看
      */
     private String buildTimesDescription(
@@ -632,11 +686,27 @@ public class DepartmentScoreApplyController {
                 );
 
 
-        apply.setStatus(
+        short initialStatus =
                 DepartmentScoreReviewRules.initialStatus(
                         department,
                         applicantLevel
-                )
+                );
+
+        /*
+         * 组织内没有其他在任正副职时，跳过组织初审，
+         * 避免申报永远无人可审。
+         */
+        if (initialStatus == 0
+                && !hasOtherApprover(
+                        department.getId(),
+                        applicantId
+                )) {
+
+            initialStatus = 1;
+        }
+
+        apply.setStatus(
+                initialStatus
         );
 
 

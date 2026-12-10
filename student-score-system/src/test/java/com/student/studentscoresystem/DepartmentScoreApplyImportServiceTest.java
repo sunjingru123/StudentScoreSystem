@@ -133,6 +133,19 @@ class DepartmentScoreApplyImportServiceTest {
                 .when(userDepartmentMapper.selectOne(any()))
                 .thenReturn(relation("部长"));
 
+        /*
+         * 组织内还有另外一位副部长，
+         * 申报应停留在组织初审阶段（status = 0）
+         */
+        SysUserDepartment peer =
+                relation("副部长");
+
+        peer.setUserId(APPLICANT_ID + 1);
+
+        lenient()
+                .when(userDepartmentMapper.selectList(any()))
+                .thenReturn(new ArrayList<>(List.of(peer)));
+
         lenient()
                 .when(sysUserMapper.selectOne(any()))
                 .thenReturn(student());

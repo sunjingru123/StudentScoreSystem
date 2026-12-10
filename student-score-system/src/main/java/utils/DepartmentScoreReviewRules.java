@@ -6,13 +6,12 @@ import com.student.studentscoresystem.entity.DepartmentScoreApply;
 /**
  * 部门 / 社团加减分申报的审核阶段规则。
  *
- * 组织分三类：
+ * 组织分三类，审核权限统一：
  *
- *   部门（type = 1）：正职 / 副职均可审核本部门申报（原有流程）。
+ *   部门（type = 1）：正职 / 副职均可审核本部门申报。
  *   大社团（type = 2）：主席 / 副主席 / 理事长 / 副理事长，
- *                      负责审核旗下所有小社团的申报。
- *   小社团（type = 3）：只有正职（部长 / 主任）审核本小社团申报；
- *                      副职（副部长 / 副主任）只能提交，不能审核。
+ *                      可审本组织申报，同时审核旗下所有小社团的申报。
+ *   小社团（type = 3）：部长 / 副主任 等正职、副职均可审核本小社团申报。
  *
  * 审核阶段：
  *
@@ -22,10 +21,13 @@ import com.student.studentscoresystem.entity.DepartmentScoreApply;
  *
  * 完整链路：
  *
- *   小社团副职 / 成员提交  → 小社团正职初审 → 大社团审核 → 档案部 → 辅导员终审
- *   小社团正职提交         → 大社团审核 → 档案部 → 辅导员终审
- *   大社团负责人提交       → 档案部 → 辅导员终审
- *   部门人员提交           → 部门初审 → 档案部 → 辅导员终审
+ *   任意成员（含正副职）提交 → 本组织其他正副职初审
+ *       小社团申报 → 大社团审核 → 档案部 → 辅导员终审
+ *       部门 / 大社团申报 → 档案部 → 辅导员终审
+ *
+ * 说明：
+ *   当组织内没有其他在任正副职时，
+ *   申报会自动跳过组织初审（避免永远无人可审）。
  */
 public final class DepartmentScoreReviewRules {
 
@@ -64,27 +66,17 @@ public final class DepartmentScoreReviewRules {
     /**
      * 申报创建后的组织初审状态。
      *
-     * 大社团负责人、小社团正职提交的申报无需组织初审，
-     * 直接视为初审通过（小社团正职的申报后面仍需大社团审核）。
+     * 所有组织（部门 / 大社团 / 小社团）统一：
+     * 先由本组织的其他正职 / 副职互审。
+     *
+     * 组织内若没有其他在任正副职，
+     * 由调用方回退为 1（跳过组织初审，避免无人可审）。
      */
     public static short initialStatus(
             Department org,
             String positionLevel
     ) {
 
-        if (isBigClub(org)) {
-
-            return 1;
-        }
-
-        if (isSmallClub(org)) {
-
-            return OrgPositionLevel.isLeaderLevel(positionLevel)
-                    ? (short) 1
-                    : (short) 0;
-        }
-
-        /* 部门 / 未知组织：保持原有部门初审流程 */
         return 0;
     }
 
@@ -105,20 +97,15 @@ public final class DepartmentScoreReviewRules {
     /**
      * 是否具备「组织初审」权限。
      *
-     * - 小社团：仅正职（部长 / 主任）
-     * - 部门 / 未知组织：正职或副职（兼容原有部门流程）
+     * 部门 / 大社团 / 小社团统一：
+     * 本组织的正职（部长、站长、理事长、主席、主任）
+     * 与副职（副部长、副站长、副理事长、副主席、副主任）
+     * 都可以审核其他成员的申报。
      */
     public static boolean canAuditFirstStage(
             Department org,
             String positionLevel
     ) {
-
-        if (isSmallClub(org)) {
-
-            return OrgPositionLevel.isLeaderLevel(
-                    positionLevel
-            );
-        }
 
         return OrgPositionLevel.isLeaderOrDeputy(
                 positionLevel

@@ -63,14 +63,14 @@ class DepartmentScoreReviewRulesTest {
     }
 
     @Test
-    void bigClubApplySkipsInternalAudit() {
+    void bigClubApplyWaitsForPeerAudit() {
 
         Department bigClub =
                 org(BIG_CLUB_ID, OrgPositionLevel.TYPE_BIG_CLUB, null);
 
-        /* 主席 / 副主席 / 理事长 / 副理事长 都应直接进入档案部 */
+        /* 大社团正职 / 副职提交，都由本组织其他正副职初审 */
         assertEquals(
-                1,
+                0,
                 DepartmentScoreReviewRules.initialStatus(
                         bigClub,
                         OrgPositionLevel.LEVEL_LEADER
@@ -78,14 +78,14 @@ class DepartmentScoreReviewRulesTest {
         );
 
         assertEquals(
-                1,
+                0,
                 DepartmentScoreReviewRules.initialStatus(
                         bigClub,
                         OrgPositionLevel.LEVEL_DEPUTY
                 )
         );
 
-        /* 大社团负责人自己提交，不经过大社团审核 */
+        /* 大社团自身的申报不经过大社团审核 */
         assertNull(
                 DepartmentScoreReviewRules.initialBigClubStatus(
                         bigClub
@@ -94,21 +94,20 @@ class DepartmentScoreReviewRulesTest {
     }
 
     @Test
-    void smallClubApplyDependsOnApplicantLevel() {
+    void smallClubApplyWaitsForPeerAudit() {
 
         Department smallClub =
                 org(SMALL_CLUB_ID, OrgPositionLevel.TYPE_SMALL_CLUB, BIG_CLUB_ID);
 
-        /* 小社团正职提交：初审视为通过，但必须经大社团审核 */
+        /* 正职 / 副职提交，都由本小社团其他正副职初审 */
         assertEquals(
-                1,
+                0,
                 DepartmentScoreReviewRules.initialStatus(
                         smallClub,
                         OrgPositionLevel.LEVEL_LEADER
                 )
         );
 
-        /* 小社团副职提交：先由本小社团正职初审 */
         assertEquals(
                 0,
                 DepartmentScoreReviewRules.initialStatus(
@@ -130,7 +129,7 @@ class DepartmentScoreReviewRulesTest {
      * ===================================================== */
 
     @Test
-    void smallClubOnlyLeaderCanAudit() {
+    void smallClubLeaderAndDeputyCanAudit() {
 
         Department smallClub =
                 org(SMALL_CLUB_ID, OrgPositionLevel.TYPE_SMALL_CLUB, BIG_CLUB_ID);
@@ -142,10 +141,39 @@ class DepartmentScoreReviewRulesTest {
                 )
         );
 
-        /* 副部长 / 副主任只能提交，不能审核 */
+        /* 副职同样可以审核同级其他成员的申报 */
+        assertTrue(
+                DepartmentScoreReviewRules.canAuditFirstStage(
+                        smallClub,
+                        OrgPositionLevel.LEVEL_DEPUTY
+                )
+        );
+
+        /* 普通成员不能审核 */
         assertFalse(
                 DepartmentScoreReviewRules.canAuditFirstStage(
                         smallClub,
+                        OrgPositionLevel.LEVEL_MEMBER
+                )
+        );
+    }
+
+    @Test
+    void bigClubLeaderAndDeputyCanAudit() {
+
+        Department bigClub =
+                org(BIG_CLUB_ID, OrgPositionLevel.TYPE_BIG_CLUB, null);
+
+        assertTrue(
+                DepartmentScoreReviewRules.canAuditFirstStage(
+                        bigClub,
+                        OrgPositionLevel.LEVEL_LEADER
+                )
+        );
+
+        assertTrue(
+                DepartmentScoreReviewRules.canAuditFirstStage(
+                        bigClub,
                         OrgPositionLevel.LEVEL_DEPUTY
                 )
         );

@@ -3614,7 +3614,8 @@ async function loadAuditList() {
       data
         .filter(
           item =>
-            Number(item.status) === 0
+            Number(item.status) === 0 ||
+            item.reviewStage === 'BIG_CLUB'
         )
         .map(
           item => ({
