@@ -10,9 +10,11 @@ import com.student.studentscoresystem.dto.DepartmentScoreFinalAuditDTO;
 import com.student.studentscoresystem.entity.Department;
 import com.student.studentscoresystem.entity.DepartmentScoreApply;
 import com.student.studentscoresystem.entity.DepartmentScoreTemplate;
+import com.student.studentscoresystem.entity.NoticeMessage;
 import com.student.studentscoresystem.entity.SysUser;
 import com.student.studentscoresystem.entity.SysUserDepartment;
 import com.student.studentscoresystem.mapper.DepartmentMapper;
+import com.student.studentscoresystem.mapper.NoticeMessageMapper;
 import com.student.studentscoresystem.mapper.SysUserDepartmentMapper;
 import com.student.studentscoresystem.mapper.SysUserMapper;
 import com.student.studentscoresystem.service.DepartmentScoreApplyImportService;
@@ -74,6 +76,8 @@ public class DepartmentScoreApplyController {
 
     private final OrgScopeService orgScopeService;
 
+    private final NoticeMessageMapper noticeMessageMapper;
+
 
     public DepartmentScoreApplyController(
             IDepartmentScoreApplyService applyService,
@@ -86,7 +90,8 @@ public class DepartmentScoreApplyController {
             ScoreManagerPermissionService scoreManagerPermissionService,
             DepartmentScoreArchiveAuditService departmentScoreArchiveAuditService,
             PovertyImportPermissionService povertyImportPermissionService,
-            OrgScopeService orgScopeService) {
+            OrgScopeService orgScopeService,
+            NoticeMessageMapper noticeMessageMapper) {
 
         this.applyService = applyService;
 
@@ -118,6 +123,90 @@ public class DepartmentScoreApplyController {
 
         this.orgScopeService =
                 orgScopeService;
+
+        this.noticeMessageMapper =
+                noticeMessageMapper;
+    }
+
+
+    /**
+     * 审核结果消息通知
+     *
+     * 组织初审 / 大社团审核结束后，
+     * 给提交申报的学生发一条站内消息。
+     */
+    private void sendDepartmentAuditNotice(
+            DepartmentScoreApply apply,
+            Department org,
+            boolean pass,
+            String stageText,
+            String remark,
+            Long senderId
+    ) {
+
+        if (apply == null
+                || apply.getStudentId() == null
+                || noticeMessageMapper == null) {
+
+            return;
+        }
+
+        String orgName = org == null || org.getName() == null
+                ? "组织"
+                : org.getName();
+
+        String stage = stageText == null || stageText.isBlank()
+                ? "审核"
+                : stageText;
+
+        String title = apply.getTitle() == null
+                ? "加减分申报"
+                : apply.getTitle();
+
+        String content;
+
+        if (pass) {
+
+            content = "你在「" + orgName
+                    + "」提交的加减分申报「" + title
+                    + "」已通过" + stage;
+
+        } else {
+
+            content = "你在「" + orgName
+                    + "」提交的加减分申报「" + title
+                    + "」被驳回";
+
+            if (remark != null && !remark.trim().isEmpty()) {
+
+                content += "：" + remark.trim();
+            }
+        }
+
+        try {
+
+            NoticeMessage message =
+                    new NoticeMessage();
+
+            message.setTitle("加减分申报审核通知");
+
+            message.setContent(content);
+
+            message.setSenderId(senderId);
+
+            message.setReceiverId(apply.getStudentId());
+
+            message.setReadStatus(0);
+
+            message.setCreateTime(LocalDateTime.now());
+
+            noticeMessageMapper.insert(message);
+
+        } catch (Exception e) {
+
+            /* 通知失败不影响审核结果 */
+            e.printStackTrace();
+        }
     }
 
 
@@ -2118,6 +2207,19 @@ public class DepartmentScoreApplyController {
         }
 
 
+        /*
+         * 审核结果通知学生
+         */
+        sendDepartmentAuditNotice(
+                apply,
+                applyOrg,
+                status == 1,
+                bigClubStage ? "大社团审核" : "组织审核",
+                dto.getReviewRemark(),
+                currentUserId
+        );
+
+
         return Result.success(
                 null
         );
@@ -2647,6 +2749,34 @@ public class DepartmentScoreApplyController {
 
             return Result.fail(
                     message
+            );
+        }
+
+
+        /*
+         * 档案部审核结果通知学生
+         */
+        DepartmentScoreApply audited =
+                applyService.getById(
+                        id
+                );
+
+        if (audited != null) {
+
+            Department auditedOrg =
+                    audited.getDepartmentId() == null
+                            ? null
+                            : departmentMapper.selectById(
+                                    audited.getDepartmentId()
+                            );
+
+            sendDepartmentAuditNotice(
+                    audited,
+                    auditedOrg,
+                    dto.getStatus() == 1,
+                    "档案部审核",
+                    dto.getReviewRemark(),
+                    currentUserId
             );
         }
 
@@ -3328,6 +3458,19 @@ public class DepartmentScoreApplyController {
             );
 
 
+            /*
+             * 终审驳回通知学生
+             */
+            sendDepartmentAuditNotice(
+                    apply,
+                    department,
+                    false,
+                    "辅导员终审",
+                    dto.getReviewRemark(),
+                    currentUserId
+            );
+
+
             return Result.success(
                     null
             );
@@ -3361,6 +3504,25 @@ public class DepartmentScoreApplyController {
                         message
                 );
             }
+
+
+            /*
+             * 终审通过通知学生（以库里最新状态为准）
+             */
+            DepartmentScoreApply settled =
+                    applyService.getById(
+                            apply.getId()
+                    );
+
+            sendDepartmentAuditNotice(
+                    settled == null ? apply : settled,
+                    department,
+                    true,
+                    "辅导员终审",
+                    dto.getReviewRemark(),
+                    currentUserId
+            );
+
 
             return Result.success(
                     null

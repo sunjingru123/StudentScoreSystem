@@ -51,6 +51,8 @@ public class ScoreApplyController {
 
     private final ScoreManagerPermissionService scoreManagerPermissionService;
 
+    private final NoticeMessageMapper noticeMessageMapper;
+
     public ScoreApplyController(
             ScoreApplyMapper scoreApplyMapper,
             SysUserMapper sysUserMapper,
@@ -60,7 +62,8 @@ public class ScoreApplyController {
             DepartmentMapper departmentMapper,
             CertificateScoreFinalizeService certificateScoreFinalizeService,
             CertificateBatchAuditService certificateBatchAuditService,
-            ScoreManagerPermissionService scoreManagerPermissionService
+            ScoreManagerPermissionService scoreManagerPermissionService,
+            NoticeMessageMapper noticeMessageMapper
     ) {
 
         this.scoreApplyMapper =
@@ -89,6 +92,122 @@ public class ScoreApplyController {
 
         this.scoreManagerPermissionService =
                 scoreManagerPermissionService;
+
+        this.noticeMessageMapper =
+                noticeMessageMapper;
+    }
+
+
+    /**
+     * ========================================================
+     * 审核结果消息通知
+     *
+     * 档案部初审 / 终审结束后，给提交申报的学生发一条消息，
+     * 驳回原因随消息一并下发，学生可在「消息通知」里看到。
+     * ========================================================
+     */
+    private void sendCertificateNotice(
+            ScoreApply apply,
+            boolean pass,
+            String stageText,
+            Long senderId
+    ) {
+
+        if (apply == null
+                || apply.getStudentId() == null
+                || noticeMessageMapper == null) {
+
+            return;
+        }
+
+        String projectName =
+                certificateProjectName(
+                        apply.getDescription()
+                );
+
+        String content;
+
+        if (pass) {
+
+            content = "你的个人证书申报「"
+                    + projectName
+                    + "」"
+                    + stageText
+                    + "已通过";
+
+            if (apply.getApplyScore() != null) {
+
+                content += "，认定 "
+                        + apply.getApplyScore()
+                        + " 分";
+            }
+
+        } else {
+
+            content = "你的个人证书申报「"
+                    + projectName
+                    + "」"
+                    + stageText
+                    + "被驳回，请查看申报记录或联系档案部了解原因";
+        }
+
+        try {
+
+            NoticeMessage message =
+                    new NoticeMessage();
+
+            message.setTitle("个人证书申报审核通知");
+
+            message.setContent(content);
+
+            message.setSenderId(senderId);
+
+            message.setReceiverId(apply.getStudentId());
+
+            message.setReadStatus(0);
+
+            message.setCreateTime(LocalDateTime.now());
+
+            noticeMessageMapper.insert(message);
+
+        } catch (Exception e) {
+
+            /*
+             * 通知失败不影响审核结果
+             */
+            e.printStackTrace();
+        }
+    }
+
+    private String certificateProjectName(
+            String description
+    ) {
+
+        if (description == null || description.isBlank()) {
+
+            return "个人证书申报";
+        }
+
+        try {
+
+            JsonNode node =
+                    objectMapper.readTree(description);
+
+            JsonNode name = node.get("awardName");
+
+            if (name != null
+                    && !name.isNull()
+                    && !name.asText().isBlank()) {
+
+                return name.asText();
+            }
+
+        } catch (Exception ignored) {
+
+            /* 兼容旧数据 */
+        }
+
+        return "个人证书申报";
     }
 
     /**
@@ -2361,6 +2480,16 @@ public class ScoreApplyController {
             );
         }
 
+        /*
+         * 初审结果通知学生
+         */
+        sendCertificateNotice(
+                apply,
+                request.getStatus() == 1,
+                "初审",
+                reviewerId
+        );
+
         return Result.success(
                 null
         );
@@ -2429,6 +2558,37 @@ public class ScoreApplyController {
                                 request.getItems(),
                                 reviewerId
                         );
+
+        /*
+         * 批量初审通过结果通知学生
+         */
+        for (BatchPreliminaryAuditDTO.Item item
+                : request.getItems()) {
+
+            if (item == null || item.getId() == null) {
+
+                continue;
+            }
+
+            ScoreApply apply =
+                    scoreApplyMapper.selectById(
+                            item.getId()
+                    );
+
+            if (apply != null
+                    && Short.valueOf((short) 1)
+                    .equals(
+                            apply.getPreliminaryStatus()
+                    )) {
+
+                sendCertificateNotice(
+                        apply,
+                        true,
+                        "初审",
+                        reviewerId
+                );
+            }
+        }
 
         return Result.success(
                 batchResult
@@ -2751,6 +2911,16 @@ public class ScoreApplyController {
                     apply
             );
 
+            /*
+             * 终审驳回通知学生
+             */
+            sendCertificateNotice(
+                    apply,
+                    false,
+                    "终审",
+                    reviewerId
+            );
+
             return Result.success(
                     null
             );
@@ -2820,6 +2990,21 @@ public class ScoreApplyController {
                         message
                 );
             }
+
+            /*
+             * 终审通过通知学生（以库里最新分值 / 状态为准）
+             */
+            ScoreApply settled =
+                    scoreApplyMapper.selectById(
+                            apply.getId()
+                    );
+
+            sendCertificateNotice(
+                    settled == null ? apply : settled,
+                    true,
+                    "终审",
+                    reviewerId
+            );
 
             return Result.success(
                     null
@@ -2904,6 +3089,36 @@ public class ScoreApplyController {
                                 request.getIds(),
                                 reviewerId
                         );
+
+        /*
+         * 批量终审通过结果通知学生
+         */
+        for (Long applyId : request.getIds()) {
+
+            if (applyId == null) {
+
+                continue;
+            }
+
+            ScoreApply apply =
+                    scoreApplyMapper.selectById(
+                            applyId
+                    );
+
+            if (apply != null
+                    && Short.valueOf((short) 1)
+                    .equals(
+                            apply.getFinalStatus()
+                    )) {
+
+                sendCertificateNotice(
+                        apply,
+                        true,
+                        "终审",
+                        reviewerId
+                );
+            }
+        }
 
         return Result.success(
                 batchResult
