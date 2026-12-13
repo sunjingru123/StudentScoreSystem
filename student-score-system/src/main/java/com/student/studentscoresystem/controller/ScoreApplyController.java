@@ -705,6 +705,8 @@ public class ScoreApplyController {
                                 ||
                                 "省级".equals(awardLevel)
                                 ||
+                                "市级".equals(awardLevel)
+                                ||
                                 "校级".equals(awardLevel)
                                 ||
                                 "院级".equals(awardLevel)

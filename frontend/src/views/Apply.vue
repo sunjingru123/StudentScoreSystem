@@ -100,6 +100,11 @@
             />
 
             <el-option
+              label="市级"
+              value="市级"
+            />
+
+            <el-option
               label="校级"
               value="校级"
             />

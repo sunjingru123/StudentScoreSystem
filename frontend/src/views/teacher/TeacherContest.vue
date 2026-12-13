@@ -291,6 +291,7 @@ import { getContestList } from '@/api/contest'
 const awardLevelOptions = [
   { label: '国奖（国家级）', value: '国家级' },
   { label: '省奖（省级）', value: '省级' },
+  { label: '市级', value: '市级' },
   { label: '校级', value: '校级' },
   { label: '院级', value: '院级' },
 ]
