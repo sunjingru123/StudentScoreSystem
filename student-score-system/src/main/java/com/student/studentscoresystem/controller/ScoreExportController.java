@@ -715,6 +715,175 @@ public class ScoreExportController {
 
 
     /* =========================================================
+       学年列表（供学年加减分导出选择）
+       ========================================================= */
+
+    @GetMapping("/academic-years")
+    public Result<List<Map<String, String>>>
+    academicYears(
+            HttpServletRequest request) {
+
+        Long userId;
+
+
+        try {
+
+            userId =
+                    getCurrentUserId(
+                            request
+                    );
+
+        } catch (Exception e) {
+
+            return Result.fail(
+                    e.getMessage()
+            );
+        }
+
+
+        if (!canExport(userId)) {
+
+            return Result.fail(
+                    "你没有加减分导出权限"
+            );
+        }
+
+
+        List<String> keys =
+                scoreExportService.listAcademicYears();
+
+
+        List<Map<String, String>> result =
+                new ArrayList<>();
+
+
+        for (String key : keys) {
+
+            Map<String, String> option =
+                    new LinkedHashMap<>();
+
+            option.put("value", key);
+
+            option.put(
+                    "label",
+                    toShortAcademicYearLabel(key) + "学年"
+            );
+
+            result.add(option);
+        }
+
+
+        return Result.success(result);
+    }
+
+
+    /* =========================================================
+       学年加减分导出
+
+       自动匹配该学年的第一学期与第二学期，
+       加分按学年合计（最高 40 分），减分按学年合计（不设上限）。
+       ========================================================= */
+
+    @GetMapping("/academic-year")
+    public void academicYearExport(
+            @RequestParam String academicYear,
+            @RequestParam String className,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+
+        Long userId;
+
+
+        try {
+
+            userId =
+                    getCurrentUserId(
+                            request
+                    );
+
+        } catch (Exception e) {
+
+            throw new IllegalArgumentException(
+                    e.getMessage()
+            );
+        }
+
+
+        if (!canExport(userId)) {
+
+            throw new IllegalArgumentException(
+                    "你没有加减分导出权限"
+            );
+        }
+
+
+        if (
+                academicYear == null
+                        || academicYear.trim().isEmpty()
+        ) {
+
+            throw new IllegalArgumentException(
+                    "请选择学年"
+            );
+        }
+
+
+        if (
+                className == null
+                        || className.trim().isEmpty()
+        ) {
+
+            throw new IllegalArgumentException(
+                    "请输入班级"
+            );
+        }
+
+
+        scoreExportService.exportAcademicYear(
+                academicYear.trim(),
+                className.trim(),
+                response
+        );
+    }
+
+
+    private String toShortAcademicYearLabel(
+            String yearKey) {
+
+        if (yearKey == null) {
+
+            return "";
+        }
+
+
+        String[] parts =
+                yearKey.split("-");
+
+        if (parts.length != 2) {
+
+            return yearKey;
+        }
+
+
+        String first =
+                parts[0].length() >= 2
+                        ? parts[0].substring(
+                                parts[0].length() - 2
+                        )
+                        : parts[0];
+
+        String second =
+                parts[1].length() >= 2
+                        ? parts[1].substring(
+                                parts[1].length() - 2
+                        )
+                        : parts[1];
+
+        return first + "-" + second;
+    }
+
+
+    /* =========================================================
        Excel 导出
        ========================================================= */
 

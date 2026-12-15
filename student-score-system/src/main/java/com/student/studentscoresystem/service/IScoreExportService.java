@@ -2,6 +2,8 @@ package com.student.studentscoresystem.service;
 
 import jakarta.servlet.http.HttpServletResponse;
 
+import java.util.List;
+
 public interface IScoreExportService {
 
     /**
@@ -34,6 +36,29 @@ public interface IScoreExportService {
             Long semesterId,
             String scope,
             String grade,
+            String className,
+            HttpServletResponse response
+    );
+
+
+    /**
+     * 列出系统内已有的学年（如 2025-2026），按学年倒序。
+     */
+    List<String> listAcademicYears();
+
+
+    /**
+     * 导出指定学年、指定班级的学年加减分汇总。
+     *
+     * 自动把该学年所有学期（第一学期 + 第二学期）的成绩合计：
+     * 加分最高 40 分，减分不设上限。
+     *
+     * @param academicYear 学年，如「2025-2026」
+     * @param className    班级名称
+     * @param response     HTTP 响应
+     */
+    void exportAcademicYear(
+            String academicYear,
             String className,
             HttpServletResponse response
     );

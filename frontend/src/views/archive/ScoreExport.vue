@@ -7,7 +7,11 @@
         <h2>加减分汇总导出</h2>
 
         <p>
-          导出指定学期、指定班级的学生加减分汇总
+          {{
+            exportMode === 'semester'
+              ? '导出指定学期、指定班级的学生加减分汇总（含每条加减分明细）'
+              : '导出指定学年（第一学期 + 第二学期合计）、指定班级的学年加减分汇总'
+          }}
         </p>
       </div>
 
@@ -16,15 +20,35 @@
 
     <el-card class="export-card">
 
+      <!-- 导出类型：学期加减分 / 学年加减分 -->
+
+      <div class="mode-switch">
+
+        <el-radio-group v-model="exportMode">
+
+          <el-radio-button value="semester">
+            学期加减分
+          </el-radio-button>
+
+          <el-radio-button value="year">
+            学年加减分
+          </el-radio-button>
+
+        </el-radio-group>
+
+      </div>
+
+
       <el-form
         :model="form"
         label-width="90px"
         @submit.prevent
       >
 
-        <!-- 学期 -->
+        <!-- 学期（学期加减分） -->
 
         <el-form-item
+          v-if="exportMode === 'semester'"
           label="学期"
           required
         >
@@ -78,6 +102,61 @@
         </el-form-item>
 
 
+        <!-- 学年（学年加减分） -->
+
+        <el-form-item
+          v-if="exportMode === 'year'"
+          label="学年"
+          required
+        >
+
+          <el-select
+            v-model="form.academicYear"
+            :loading="yearLoading"
+            :disabled="yearLoading"
+            :placeholder="
+              yearLoading
+                ? '学年加载中…'
+                : '请选择学年'
+            "
+            :no-data-text="
+              yearLoading
+                ? '加载中…'
+                : '暂无学年数据'
+            "
+            style="width: 100%"
+          >
+
+            <el-option
+              v-for="item in academicYears"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+
+          </el-select>
+
+          <div
+            v-if="yearError"
+            class="semester-error"
+          >
+
+            <span>{{ yearError }}</span>
+
+            <el-button
+              link
+              type="primary"
+              :loading="yearLoading"
+              @click="loadAcademicYears"
+            >
+              重新加载
+            </el-button>
+
+          </div>
+
+        </el-form-item>
+
+
         <!-- 班级 -->
 
         <el-form-item
@@ -87,7 +166,7 @@
 
           <el-input
             v-model="form.className"
-            placeholder="例如：24级3班"
+            placeholder="例如：24级7班"
             clearable
           />
 
@@ -103,7 +182,11 @@
             :loading="loading"
             @click="handleExport"
           >
-            导出 Excel
+            {{
+              exportMode === 'semester'
+                ? '导出学期加减分'
+                : '导出学年加减分'
+            }}
           </el-button>
 
         </el-form-item>
@@ -111,7 +194,12 @@
       </el-form>
 
 
-      <div class="tips">
+      <!-- 学期加减分说明 -->
+
+      <div
+        v-if="exportMode === 'semester'"
+        class="tips"
+      >
 
         <div>
           <strong>导出格式：</strong>
@@ -135,6 +223,36 @@
 
       </div>
 
+
+      <!-- 学年加减分说明 -->
+
+      <div
+        v-else
+        class="tips"
+      >
+
+        <div>
+          <strong>表头格式：</strong>
+          xx-xx学年xx级xx班学年加减分情况汇总（自动匹配学年与班级）
+        </div>
+
+        <div>
+          <strong>统计范围：</strong>
+          自动累加该学年第一学期与第二学期的所有正式加减分
+        </div>
+
+        <div>
+          <strong>加分上限：</strong>
+          学年加分最高 40 分，超过 40 分按 40 分计算
+        </div>
+
+        <div>
+          <strong>减分：</strong>
+          不设上限，按两个学期合计
+        </div>
+
+      </div>
+
     </el-card>
 
   </div>
@@ -148,10 +266,19 @@ import request from '@/utils/request'
 
 
 // =========================================================
+// 导出类型：semester（学期）/ year（学年）
+// =========================================================
+
+const exportMode = ref('semester')
+
+
+// =========================================================
 // 数据
 // =========================================================
 
 const semesters = ref([])
+
+const academicYears = ref([])
 
 const loading = ref(false)
 
@@ -166,10 +293,16 @@ const semesterLoading = ref(false)
 
 const semesterError = ref('')
 
+const yearLoading = ref(false)
+
+const yearError = ref('')
+
 
 const form = reactive({
 
   semesterId: null,
+
+  academicYear: '',
 
   className: ''
 
@@ -201,31 +334,17 @@ const loadSemesters = async () => {
       )
 
 
-
     /*
      * 兼容两种情况：
      *
-     * 情况1：
-     *
-     * res.data = {
-     *   code: 200,
-     *   data: [...]
-     * }
-     *
-     * 情况2：
-     *
-     * res = {
-     *   code: 200,
-     *   data: [...]
-     * }
+     * 情况1：res.data = { code, data }
+     * 情况2：res = { code, data }
      */
 
     const result =
       res?.data?.code !== undefined
         ? res.data
         : res
-
-
 
 
     if (
@@ -313,21 +432,181 @@ const loadSemesters = async () => {
 
 
 // =========================================================
-// 导出 Excel
+// 获取学年列表
 // =========================================================
 
-const handleExport = async () => {
+const loadAcademicYears = async () => {
 
-  if (!form.semesterId) {
-
-    ElMessage.warning(
-      '请选择学期'
-    )
+  if (yearLoading.value) {
 
     return
 
   }
 
+  yearLoading.value = true
+
+  yearError.value = ''
+
+  try {
+
+    const res =
+      await request.get(
+        '/scoreExport/academic-years'
+      )
+
+
+    const result =
+      res?.data?.code !== undefined
+        ? res.data
+        : res
+
+
+    if (
+      result?.code === 200
+      || result?.code === 0
+    ) {
+
+      const list =
+        result.data || []
+
+
+      academicYears.value =
+        list.map(item => {
+
+          if (typeof item === 'string') {
+
+            const parts = item.split('-')
+
+            const label =
+              parts.length === 2
+                ? `${parts[0].slice(-2)}-${parts[1].slice(-2)}学年`
+                : item
+
+            return {
+              value: item,
+              label
+            }
+          }
+
+          return item
+
+        })
+
+
+      if (
+        !form.academicYear
+        && academicYears.value.length > 0
+      ) {
+
+        form.academicYear =
+          academicYears.value[0].value
+
+      }
+
+
+      if (
+        academicYears.value.length === 0
+      ) {
+
+        yearError.value =
+          '系统暂时没有可导出的学年数据，请先在「学期管理」中创建学期'
+
+      }
+
+    } else {
+
+      yearError.value =
+        result?.message
+        || result?.msg
+        || '获取学年失败'
+
+      console.error(
+        '获取学年失败，后端返回：',
+        result
+      )
+
+    }
+
+  } catch (error) {
+
+    console.error(
+      '获取学年请求异常：',
+      error
+    )
+
+    yearError.value =
+      error?.response?.data?.message
+      || error?.response?.data?.msg
+      || error?.message
+      || '获取学年失败'
+
+  } finally {
+
+    yearLoading.value = false
+
+  }
+
+}
+
+
+// =========================================================
+// 下载 Blob
+// =========================================================
+
+function downloadBlob(response, fileName) {
+
+  const blob =
+    new Blob(
+      [response.data || response],
+      {
+        type:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      }
+    )
+
+
+  const url =
+    window.URL.createObjectURL(
+      blob
+    )
+
+
+  const link =
+    document.createElement(
+      'a'
+    )
+
+
+  link.href = url
+
+  link.download = fileName
+
+
+  document.body.appendChild(
+    link
+  )
+
+
+  link.click()
+
+
+  document.body.removeChild(
+    link
+  )
+
+
+  window.URL.revokeObjectURL(
+    url
+  )
+
+}
+
+
+// =========================================================
+// 导出 Excel
+// =========================================================
+
+const handleExport = async () => {
 
   if (
     !form.className
@@ -343,84 +622,110 @@ const handleExport = async () => {
   }
 
 
+  const className =
+    form.className.trim()
+
+
+  if (exportMode.value === 'semester') {
+
+    if (!form.semesterId) {
+
+      ElMessage.warning(
+        '请选择学期'
+      )
+
+      return
+
+    }
+
+  } else {
+
+    if (!form.academicYear) {
+
+      ElMessage.warning(
+        '请选择学年'
+      )
+
+      return
+
+    }
+
+  }
+
+
   loading.value = true
 
 
   try {
 
+    if (exportMode.value === 'semester') {
+
+      const response =
+        await request.get(
+          '/scoreExport/department',
+          {
+
+            params: {
+
+              semesterId:
+                form.semesterId,
+
+              className
+
+            },
+
+            responseType:
+              'blob'
+
+          }
+        )
 
 
-    const response =
-      await request.get(
-        '/scoreExport/department',
-        {
-
-          params: {
-
-            semesterId:
-            form.semesterId,
-
-            className:
-              form.className.trim()
-
-          },
-
-          responseType:
-            'blob'
-
-        }
+      downloadBlob(
+        response,
+        `${className}加减分情况汇总.xlsx`
       )
 
+    } else {
 
-    /*
-     * 创建 Blob
-     */
+      const response =
+        await request.get(
+          '/scoreExport/academic-year',
+          {
 
-    const blob =
-      new Blob(
-        [response.data || response],
-        {
-          type:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        }
+            params: {
+
+              academicYear:
+                form.academicYear,
+
+              className
+
+            },
+
+            responseType:
+              'blob'
+
+          }
+        )
+
+
+      const selectedYear =
+        academicYears.value.find(
+          item => item.value === form.academicYear
+        )
+
+
+      const yearLabel =
+        selectedYear?.label
+        || `${String(form.academicYear).split('-').map(part => part.slice(-2)).join('-')}学年`
+
+
+      downloadBlob(
+        response,
+        `${className}${yearLabel}加减分.xlsx`
       )
 
-
-    const url =
-      window.URL.createObjectURL(
-        blob
-      )
-
-
-    const link =
-      document.createElement(
-        'a'
-      )
-
-
-    link.href = url
-
-
-    link.download =
-      `${form.className.trim()}加减分情况汇总.xlsx`
-
-
-    document.body.appendChild(
-      link
-    )
-
-
-    link.click()
-
-
-    document.body.removeChild(
-      link
-    )
-
-
-    window.URL.revokeObjectURL(
-      url
-    )
+    }
 
 
     ElMessage.success(
@@ -456,6 +761,8 @@ const handleExport = async () => {
 onMounted(() => {
 
   loadSemesters()
+
+  loadAcademicYears()
 
 })
 </script>
@@ -508,6 +815,13 @@ onMounted(() => {
   max-width: 700px;
 
   border-radius: 12px;
+
+}
+
+
+.mode-switch {
+
+  margin-bottom: 22px;
 
 }
 

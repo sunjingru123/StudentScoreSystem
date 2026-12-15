@@ -22,6 +22,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.student.studentscoresystem.utils.ClassNameUtils;
 
@@ -187,6 +189,877 @@ public class ScoreExportServiceImpl
                 students,
                 fileLabel,
                 response
+        );
+    }
+
+
+    /* =========================================================
+       学年加减分导出
+
+       自动匹配该学年的第一学期与第二学期，
+       按学年合计加分（最高 40 分）与减分（不设上限）。
+       ========================================================= */
+
+    private static final Pattern ACADEMIC_YEAR_PATTERN =
+            Pattern.compile(
+                    "(\\d{4}|\\d{2})\\s*[-—–~～至到]\\s*(\\d{4}|\\d{2})"
+            );
+
+    @Override
+    public List<String> listAcademicYears() {
+
+        List<SysSemester> semesters =
+                sysSemesterMapper.selectList(
+                        new LambdaQueryWrapper<SysSemester>()
+                                .orderByAsc(
+                                        SysSemester::getStartDate
+                                )
+                );
+
+        Set<String> keys =
+                new TreeSet<>(
+                        Comparator.reverseOrder()
+                );
+
+        if (semesters != null) {
+
+            for (SysSemester semester : semesters) {
+
+                String key =
+                        resolveAcademicYearKey(
+                                semester
+                        );
+
+                if (key != null) {
+
+                    keys.add(key);
+
+                }
+            }
+        }
+
+        return new ArrayList<>(keys);
+    }
+
+    @Override
+    public void exportAcademicYear(
+            String academicYear,
+            String className,
+            HttpServletResponse response) {
+
+        if (
+                academicYear == null
+                        || academicYear.trim().isEmpty()
+        ) {
+
+            throw new IllegalArgumentException(
+                    "请选择学年"
+            );
+        }
+
+
+        if (
+                className == null
+                        || className.trim().isEmpty()
+        ) {
+
+            throw new IllegalArgumentException(
+                    "请输入班级"
+            );
+        }
+
+
+        String yearKey =
+                normalizeAcademicYearKey(
+                        academicYear
+                );
+
+        if (yearKey == null) {
+
+            throw new IllegalArgumentException(
+                    "学年格式无效"
+            );
+        }
+
+
+        String trimmedClassName =
+                className.trim();
+
+
+        List<SysSemester> semesters =
+                sysSemesterMapper.selectList(
+                        new LambdaQueryWrapper<SysSemester>()
+                                .orderByAsc(
+                                        SysSemester::getStartDate
+                                )
+                );
+
+
+        List<SysSemester> yearSemesters =
+                new ArrayList<>();
+
+        if (semesters != null) {
+
+            for (SysSemester semester : semesters) {
+
+                if (semester == null) {
+
+                    continue;
+                }
+
+                if (
+                        yearKey.equals(
+                                resolveAcademicYearKey(
+                                        semester
+                                )
+                        )
+                ) {
+
+                    yearSemesters.add(semester);
+
+                }
+            }
+        }
+
+
+        if (yearSemesters.isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "该学年暂无学期数据："
+                            + formatShortAcademicYear(yearKey)
+                            + "学年"
+            );
+        }
+
+
+        List<SysUser> students =
+                queryStudentsByClassNameLike(
+                        trimmedClassName
+                );
+
+
+        writeAcademicYearWorkbook(
+                yearKey,
+                trimmedClassName,
+                yearSemesters,
+                students,
+                response
+        );
+    }
+
+    /**
+     * 规范学年字符串为「YYYY-YYYY」。
+     */
+    private String normalizeAcademicYearKey(
+            String input) {
+
+        if (input == null) {
+
+            return null;
+        }
+
+
+        String value = input.trim();
+
+        if (value.isEmpty()) {
+
+            return null;
+        }
+
+
+        Matcher matcher =
+                ACADEMIC_YEAR_PATTERN.matcher(
+                        value
+                );
+
+        if (matcher.find()) {
+
+            return buildAcademicYearKey(
+                    matcher.group(1),
+                    matcher.group(2)
+            );
+        }
+
+
+        if (value.matches("\\d{4}")) {
+
+            int year =
+                    Integer.parseInt(value);
+
+            return year + "-" + (year + 1);
+
+        }
+
+
+        return null;
+    }
+
+    private String buildAcademicYearKey(
+            String first,
+            String second) {
+
+        int start;
+
+        if (first.length() == 2) {
+
+            start = 2000 + Integer.parseInt(first);
+
+        } else {
+
+            start = Integer.parseInt(first);
+
+        }
+
+
+        int end;
+
+        if (second.length() == 4) {
+
+            end = Integer.parseInt(second);
+
+        } else {
+
+            int shortEnd =
+                    Integer.parseInt(second);
+
+            end = (start / 100) * 100 + shortEnd;
+
+            if (end <= start) {
+
+                end += 100;
+
+            }
+        }
+
+
+        if (end <= start || end - start > 3) {
+
+            return null;
+
+        }
+
+
+        return start + "-" + end;
+    }
+
+    /**
+     * 从学期名称或起止日期推导学年。
+     */
+    private String resolveAcademicYearKey(
+            SysSemester semester) {
+
+        if (semester == null) {
+
+            return null;
+        }
+
+
+        if (semester.getName() != null) {
+
+            Matcher matcher =
+                    ACADEMIC_YEAR_PATTERN.matcher(
+                            semester.getName()
+                    );
+
+            if (matcher.find()) {
+
+                String key =
+                        buildAcademicYearKey(
+                                matcher.group(1),
+                                matcher.group(2)
+                        );
+
+                if (key != null) {
+
+                    return key;
+
+                }
+            }
+        }
+
+
+        LocalDate reference =
+                semester.getStartDate() != null
+                        ? semester.getStartDate()
+                        : semester.getEndDate();
+
+        if (reference != null) {
+
+            int year =
+                    reference.getYear();
+
+            /*
+             * 9 月 - 12 月开始的学期属于当年学年；
+             * 1 月 - 7 月开始的学期属于上一学年。
+             */
+            if (reference.getMonthValue() < 8) {
+
+                year -= 1;
+
+            }
+
+            return year + "-" + (year + 1);
+        }
+
+
+        return null;
+    }
+
+    /**
+     * 2025-2026 -> 25-26
+     */
+    private String formatShortAcademicYear(
+            String yearKey) {
+
+        if (yearKey == null) {
+
+            return "";
+        }
+
+
+        String[] parts =
+                yearKey.split("-");
+
+        if (parts.length != 2) {
+
+            return yearKey;
+        }
+
+
+        String first =
+                parts[0].length() >= 2
+                        ? parts[0].substring(
+                                parts[0].length() - 2
+                        )
+                        : parts[0];
+
+        String second =
+                parts[1].length() >= 2
+                        ? parts[1].substring(
+                                parts[1].length() - 2
+                        )
+                        : parts[1];
+
+        return first + "-" + second;
+    }
+
+    /**
+     * 生成学年加减分 Excel。
+     *
+     * 表头格式：
+     * xx-xx 学年 xx 级 xx 班学年加减分情况汇总
+     */
+    private void writeAcademicYearWorkbook(
+            String yearKey,
+            String className,
+            List<SysSemester> semesters,
+            List<SysUser> students,
+            HttpServletResponse response) {
+
+        String shortYear =
+                formatShortAcademicYear(
+                        yearKey
+                );
+
+        String title =
+                shortYear
+                        + "学年"
+                        + className
+                        + "学年加减分情况汇总";
+
+
+        try (
+                Workbook workbook =
+                        new XSSFWorkbook()
+        ) {
+
+            Sheet sheet =
+                    workbook.createSheet(
+                            "学年加减分汇总"
+                    );
+
+
+            CellStyle titleStyle =
+                    createAcademicYearTitleStyle(
+                            workbook
+                    );
+
+            CellStyle headerStyle =
+                    createAcademicYearHeaderStyle(
+                            workbook
+                    );
+
+            CellStyle cellStyle =
+                    createAcademicYearCellStyle(
+                            workbook
+                    );
+
+
+            /*
+             * 第一行：合并标题
+             */
+            Row titleRow =
+                    sheet.createRow(0);
+
+            titleRow.setHeightInPoints(24);
+
+            for (int i = 0; i < 4; i++) {
+
+                Cell cell =
+                        titleRow.createCell(i);
+
+                cell.setCellValue(i == 0 ? title : "");
+
+                cell.setCellStyle(titleStyle);
+
+            }
+
+            sheet.addMergedRegion(
+                    new org.apache.poi.ss.util.CellRangeAddress(
+                            0,
+                            0,
+                            0,
+                            3
+                    )
+            );
+
+
+            /*
+             * 第二行：表头
+             */
+            Row headerRow =
+                    sheet.createRow(1);
+
+            headerRow.setHeightInPoints(20);
+
+            String[] headers = {
+                    "姓名",
+                    "学号",
+                    "加分",
+                    "减分"
+            };
+
+            for (
+                    int i = 0;
+                    i < headers.length;
+                    i++
+            ) {
+
+                Cell cell =
+                        headerRow.createCell(i);
+
+                cell.setCellValue(headers[i]);
+
+                cell.setCellStyle(headerStyle);
+
+            }
+
+
+            List<Long> studentIds =
+                    students.stream()
+                            .map(SysUser::getId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toList());
+
+
+            List<Long> semesterIds =
+                    semesters.stream()
+                            .map(SysSemester::getId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toList());
+
+
+            Map<Long, List<ScoreRecord>> recordMap =
+                    new HashMap<>();
+
+
+            if (
+                    !studentIds.isEmpty()
+                            && !semesterIds.isEmpty()
+            ) {
+
+                List<ScoreRecord> records =
+                        scoreRecordMapper.selectList(
+
+                                new LambdaQueryWrapper<ScoreRecord>()
+
+                                        .in(
+                                                ScoreRecord::getStudentId,
+                                                studentIds
+                                        )
+
+                                        /*
+                                         * 同时查询该学年第一学期和第二学期
+                                         */
+                                        .in(
+                                                ScoreRecord::getSemesterId,
+                                                semesterIds
+                                        )
+
+                                        /*
+                                         * 正式有效成绩（兼容历史 NULL）
+                                         */
+                                        .and(wrapper -> wrapper
+                                                .eq(
+                                                        ScoreRecord::getStatus,
+                                                        (short) 1
+                                                )
+                                                .or()
+                                                .isNull(
+                                                        ScoreRecord::getStatus
+                                                )
+                                        )
+
+                                        .and(wrapper -> wrapper
+                                                .eq(
+                                                        ScoreRecord::getAdminHidden,
+                                                        (short) 0
+                                                )
+                                                .or()
+                                                .isNull(
+                                                        ScoreRecord::getAdminHidden
+                                                )
+                                        )
+
+                                        .orderByAsc(
+                                                ScoreRecord::getStudentId
+                                        )
+
+                                        .orderByAsc(
+                                                ScoreRecord::getCreateTime
+                                        )
+                        );
+
+
+                if (
+                        records != null
+                                && !records.isEmpty()
+                ) {
+
+                    recordMap =
+                            records.stream()
+                                    .filter(Objects::nonNull)
+                                    .collect(
+                                            Collectors.groupingBy(
+                                                    ScoreRecord::getStudentId
+                                            )
+                                    );
+
+                }
+            }
+
+
+            int rowIndex = 2;
+
+            for (SysUser student : students) {
+
+                if (student == null) {
+
+                    continue;
+                }
+
+
+                Row row =
+                        sheet.createRow(
+                                rowIndex++
+                        );
+
+                row.setHeightInPoints(20);
+
+
+                Cell nameCell =
+                        row.createCell(0);
+
+                nameCell.setCellValue(
+                        safeString(
+                                student.getRealName()
+                        )
+                );
+
+                nameCell.setCellStyle(cellStyle);
+
+
+                Cell studentNoCell =
+                        row.createCell(1);
+
+                studentNoCell.setCellValue(
+                        safeString(
+                                student.getStudentNo()
+                        )
+                );
+
+                studentNoCell.setCellStyle(cellStyle);
+
+
+                BigDecimal addScore =
+                        BigDecimal.ZERO;
+
+                BigDecimal deductScore =
+                        BigDecimal.ZERO;
+
+
+                List<ScoreRecord> records =
+                        recordMap.getOrDefault(
+                                student.getId(),
+                                Collections.emptyList()
+                        );
+
+
+                for (ScoreRecord record : records) {
+
+                    if (
+                            record == null
+                                    || record.getScore() == null
+                    ) {
+
+                        continue;
+                    }
+
+
+                    BigDecimal score =
+                            record.getScore();
+
+
+                    if (
+                            score.compareTo(
+                                    BigDecimal.ZERO
+                            ) > 0
+                    ) {
+
+                        addScore =
+                                addScore.add(score);
+
+                    } else if (
+                            score.compareTo(
+                                    BigDecimal.ZERO
+                            ) < 0
+                    ) {
+
+                        deductScore =
+                                deductScore.add(
+                                        score.abs()
+                                );
+
+                    }
+                }
+
+
+                /*
+                 * 学年加分最高 40 分，超过按 40 分算；
+                 * 学年减分不设上限。
+                 */
+                BigDecimal summaryAddScore =
+                        addScore.min(
+                                ScoreConstants.MAX_SCORE
+                        );
+
+
+                Cell addCell =
+                        row.createCell(2);
+
+                addCell.setCellValue(
+                        formatScore(summaryAddScore)
+                );
+
+                addCell.setCellStyle(cellStyle);
+
+
+                Cell deductCell =
+                        row.createCell(3);
+
+                deductCell.setCellValue(
+                        formatScore(deductScore)
+                );
+
+                deductCell.setCellStyle(cellStyle);
+
+            }
+
+
+            sheet.setColumnWidth(
+                    0,
+                    14 * 256
+            );
+
+            sheet.setColumnWidth(
+                    1,
+                    22 * 256
+            );
+
+            sheet.setColumnWidth(
+                    2,
+                    10 * 256
+            );
+
+            sheet.setColumnWidth(
+                    3,
+                    10 * 256
+            );
+
+
+            String fileName =
+                    className
+                            + shortYear
+                            + "学年加减分.xlsx";
+
+
+            String encodedFileName =
+                    URLEncoder.encode(
+                            fileName,
+                            StandardCharsets.UTF_8
+                    ).replace(
+                            "+",
+                            "%20"
+                    );
+
+
+            response.setContentType(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            );
+
+            response.setCharacterEncoding(
+                    StandardCharsets.UTF_8.name()
+            );
+
+            response.setHeader(
+                    "Content-Disposition",
+                    "attachment;filename*=UTF-8''"
+                            + encodedFileName
+            );
+
+
+            workbook.write(
+                    response.getOutputStream()
+            );
+
+            response.flushBuffer();
+
+        } catch (IOException e) {
+
+            throw new RuntimeException(
+                    "Excel 导出失败",
+                    e
+            );
+        }
+    }
+
+    private CellStyle createAcademicYearTitleStyle(
+            Workbook workbook) {
+
+        CellStyle style =
+                workbook.createCellStyle();
+
+        Font font =
+                workbook.createFont();
+
+        font.setFontName("宋体");
+
+        font.setBold(true);
+
+        font.setFontHeightInPoints(
+                (short) 12
+        );
+
+        style.setFont(font);
+
+        style.setAlignment(
+                HorizontalAlignment.CENTER
+        );
+
+        style.setVerticalAlignment(
+                VerticalAlignment.CENTER
+        );
+
+        style.setWrapText(true);
+
+        applyThinBorder(style);
+
+        return style;
+    }
+
+    private CellStyle createAcademicYearHeaderStyle(
+            Workbook workbook) {
+
+        CellStyle style =
+                workbook.createCellStyle();
+
+        Font font =
+                workbook.createFont();
+
+        font.setFontName("宋体");
+
+        font.setBold(true);
+
+        font.setFontHeightInPoints(
+                (short) 11
+        );
+
+        style.setFont(font);
+
+        style.setAlignment(
+                HorizontalAlignment.CENTER
+        );
+
+        style.setVerticalAlignment(
+                VerticalAlignment.CENTER
+        );
+
+        style.setWrapText(true);
+
+        applyThinBorder(style);
+
+        return style;
+    }
+
+    private CellStyle createAcademicYearCellStyle(
+            Workbook workbook) {
+
+        CellStyle style =
+                workbook.createCellStyle();
+
+        Font font =
+                workbook.createFont();
+
+        font.setFontName("宋体");
+
+        font.setFontHeightInPoints(
+                (short) 10
+        );
+
+        style.setFont(font);
+
+        style.setAlignment(
+                HorizontalAlignment.CENTER
+        );
+
+        style.setVerticalAlignment(
+                VerticalAlignment.CENTER
+        );
+
+        style.setWrapText(true);
+
+        applyThinBorder(style);
+
+        return style;
+    }
+
+    private void applyThinBorder(
+            CellStyle style) {
+
+        style.setBorderTop(
+                BorderStyle.THIN
+        );
+
+        style.setBorderBottom(
+                BorderStyle.THIN
+        );
+
+        style.setBorderLeft(
+                BorderStyle.THIN
+        );
+
+        style.setBorderRight(
+                BorderStyle.THIN
         );
     }
 

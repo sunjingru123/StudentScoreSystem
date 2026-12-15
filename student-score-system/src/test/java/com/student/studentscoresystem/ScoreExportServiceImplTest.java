@@ -371,6 +371,180 @@ class ScoreExportServiceImplTest {
         );
     }
 
+    /**
+     * 学年加减分导出：
+     *
+     * 1. 表头按学年与班级自动生成；
+     * 2. 第一学期 + 第二学期成绩合计；
+     * 3. 加分最高 40 分；
+     * 4. 减分不设上限。
+     */
+    @Test
+    void academicYearExportCombinesBothSemestersWithCap()
+            throws Exception {
+
+        stubExportData(
+                LocalDate.of(2025, 9, 1),
+                LocalDate.of(2026, 1, 11)
+        );
+
+        SysSemester first = new SysSemester();
+        first.setId(1L);
+        first.setName("2025-2026学年第一学期");
+        first.setStartDate(LocalDate.of(2025, 9, 1));
+        first.setEndDate(LocalDate.of(2026, 1, 11));
+
+        SysSemester second = new SysSemester();
+        second.setId(2L);
+        second.setName("2025-2026学年第二学期");
+        second.setStartDate(LocalDate.of(2026, 2, 20));
+        second.setEndDate(LocalDate.of(2026, 7, 10));
+
+        lenient()
+                .when(sysSemesterMapper.selectList(any()))
+                .thenReturn(List.of(first, second));
+
+        ScoreRecord firstAdd = record(
+                1L,
+                new BigDecimal("30")
+        );
+        firstAdd.setSemesterId(1L);
+
+        ScoreRecord secondAdd = record(
+                2L,
+                new BigDecimal("29")
+        );
+        secondAdd.setSemesterId(2L);
+
+        ScoreRecord firstDeduct = record(
+                3L,
+                new BigDecimal("-5")
+        );
+        firstDeduct.setSemesterId(1L);
+
+        ScoreRecord secondDeduct = record(
+                4L,
+                new BigDecimal("-7")
+        );
+        secondDeduct.setSemesterId(2L);
+
+        lenient()
+                .when(scoreRecordMapper.selectList(any()))
+                .thenReturn(
+                        List.of(
+                                firstAdd,
+                                secondAdd,
+                                firstDeduct,
+                                secondDeduct
+                        )
+                );
+
+        service.exportAcademicYear(
+                "2025-2026",
+                "24级7班",
+                response
+        );
+
+        Sheet sheet = readSheet();
+
+        assertEquals(
+                "25-26学年24级7班学年加减分情况汇总",
+                sheet.getRow(0)
+                        .getCell(0)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "姓名",
+                sheet.getRow(1)
+                        .getCell(0)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "学号",
+                sheet.getRow(1)
+                        .getCell(1)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "加分",
+                sheet.getRow(1)
+                        .getCell(2)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "减分",
+                sheet.getRow(1)
+                        .getCell(3)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "张三",
+                sheet.getRow(2)
+                        .getCell(0)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "2025001",
+                sheet.getRow(2)
+                        .getCell(1)
+                        .getStringCellValue()
+        );
+
+        assertEquals(
+                "40",
+                sheet.getRow(2)
+                        .getCell(2)
+                        .getStringCellValue(),
+                "学年加分 30 + 29 = 59，按上限 40 计算"
+        );
+
+        assertEquals(
+                "12",
+                sheet.getRow(2)
+                        .getCell(3)
+                        .getStringCellValue(),
+                "学年减分 5 + 7 = 12，不设上限"
+        );
+    }
+
+
+    @Test
+    void listAcademicYearsMatchesBySemesterNameAndDates() {
+
+        SysSemester named = new SysSemester();
+        named.setId(1L);
+        named.setName("2025-2026学年第一学期");
+        named.setStartDate(LocalDate.of(2025, 9, 1));
+
+        SysSemester byDateFirst = new SysSemester();
+        byDateFirst.setId(2L);
+        byDateFirst.setName("第一学期");
+        byDateFirst.setStartDate(LocalDate.of(2024, 9, 1));
+
+        SysSemester byDateSecond = new SysSemester();
+        byDateSecond.setId(3L);
+        byDateSecond.setName("第二学期");
+        byDateSecond.setStartDate(LocalDate.of(2025, 2, 20));
+
+        lenient()
+                .when(sysSemesterMapper.selectList(any()))
+                .thenReturn(
+                        List.of(named, byDateFirst, byDateSecond)
+                );
+
+        assertEquals(
+                List.of("2025-2026", "2024-2025"),
+                service.listAcademicYears()
+        );
+    }
+
+
     private static ScoreRecord record(
             Long id,
             BigDecimal score
