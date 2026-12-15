@@ -4,210 +4,13 @@
     <!-- =========================
          左侧菜单
     ========================== -->
-    <el-aside
-      width="220px"
-      class="aside"
-    >
-
-      <!-- Logo -->
-      <div class="logo">
-
-        <div class="logo-icon">
-          🎓
-        </div>
-
-        <div class="logo-title">
-          学生综合测评系统
-        </div>
-
-        <div class="logo-subtitle">
-          辅导员端
-        </div>
-
-      </div>
-
-
-      <!-- =========================
-           菜单
-      ========================== -->
-      <el-menu
-        :default-active="$route.path"
-        router
-        class="menu"
-        background-color="#304156"
-        text-color="#bfcbd9"
-        active-text-color="#ffffff"
-      >
-
-        <!-- 首页 -->
-        <el-menu-item
-          index="/teacher"
-        >
-
-          <el-icon>
-            <House />
-          </el-icon>
-
-          <span>
-            首页
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             部门申报终审
-        ========================== -->
-        <el-menu-item
-          index="/teacher/department-score-audit"
-        >
-
-          <el-icon>
-            <Checked />
-          </el-icon>
-
-          <span>
-            部门申报终审
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             活动管理
-        ========================== -->
-        <el-menu-item
-          index="/teacher/activity"
-        >
-
-          <el-icon>
-            <Calendar />
-          </el-icon>
-
-          <span>
-            活动管理
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             成绩查看
-             学生管理已经合并到这里
-        ========================== -->
-        <el-menu-item
-          index="/teacher/score"
-        >
-
-          <el-icon>
-            <Trophy />
-          </el-icon>
-
-          <span>
-            成绩查看
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             比赛筛选
-        ========================== -->
-        <el-menu-item
-          index="/teacher/contest"
-        >
-
-          <el-icon>
-            <Medal />
-          </el-icon>
-
-          <span>
-            比赛筛选
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             消息通知
-        ========================== -->
-        <el-menu-item
-          index="/teacher/message"
-        >
-
-          <el-icon>
-            <Bell />
-          </el-icon>
-
-          <span>
-            消息通知
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             高级辅导员：加减分汇总导出
-             （全年级 / 各班）
-        ========================== -->
-        <el-menu-item
-          v-if="canExportAllScopes"
-          index="/teacher/score-export"
-        >
-
-          <el-icon>
-            <Download />
-          </el-icon>
-
-          <span>
-            加减分汇总导出
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             成绩删除申请审核
-             （高级辅导员 / 档案部负责辅导员）
-        ========================== -->
-        <el-menu-item
-          v-if="canReviewScoreDeleteApply"
-          index="/teacher/score-delete-audit"
-        >
-
-          <el-icon>
-            <Delete />
-          </el-icon>
-
-          <span>
-            删除申请审核
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =========================
-             贫困生管理
-             （仅指定辅导员）
-        ========================== -->
-        <el-menu-item
-          v-if="canManagePovertyCenter"
-          index="/teacher/poverty-center"
-        >
-
-          <el-icon>
-            <Files />
-          </el-icon>
-
-          <span>
-            贫困生管理
-          </span>
-
-        </el-menu-item>
-
-      </el-menu>
-
-    </el-aside>
+        <SidebarNav
+      :items="sidebarItems"
+      title="学生综合测评系统"
+      subtitle="辅导员端"
+      storage-key="sidebar-teacher"
+      background="#304156"
+    />
 
 
     <!-- =========================
@@ -401,6 +204,7 @@
 <script setup>
 
 import {
+  computed,
   ref,
   onMounted
 } from 'vue'
@@ -410,6 +214,8 @@ import {
 } from 'vue-router'
 
 import request from '@/utils/request'
+
+import SidebarNav from './SidebarNav.vue'
 
 import {
   House,
@@ -457,6 +263,137 @@ const canReviewScoreDeleteApply =
  */
 const canManagePovertyCenter =
   ref(false)
+
+
+// ============================================================
+// 侧边栏菜单（分组 + 权限过滤）
+// ============================================================
+
+const sidebarItems =
+  computed(() => {
+
+    const auditChildren = [
+
+      {
+        key: 'department-score-audit',
+        label: '部门申报终审',
+        icon: 'Checked',
+        path: '/teacher/department-score-audit'
+      }
+
+    ]
+
+    if (canReviewScoreDeleteApply.value) {
+
+      auditChildren.push(
+
+        {
+          key: 'score-delete-audit',
+          label: '删除申请审核',
+          icon: 'Delete',
+          path: '/teacher/score-delete-audit'
+        }
+
+      )
+
+    }
+
+
+    const studentChildren = [
+
+      {
+        key: 'activity',
+        label: '活动管理',
+        icon: 'Calendar',
+        path: '/teacher/activity'
+      },
+
+      {
+        key: 'score',
+        label: '成绩查看',
+        icon: 'Trophy',
+        path: '/teacher/score'
+      },
+
+      {
+        key: 'contest',
+        label: '比赛筛选',
+        icon: 'Medal',
+        path: '/teacher/contest'
+      }
+
+    ]
+
+    if (canManagePovertyCenter.value) {
+
+      studentChildren.push(
+
+        {
+          key: 'poverty-center',
+          label: '贫困生管理',
+          icon: 'Files',
+          path: '/teacher/poverty-center'
+        }
+
+      )
+
+    }
+
+
+    const items = [
+
+      {
+        key: 'teacher-home',
+        label: '首页',
+        icon: 'House',
+        path: '/teacher'
+      },
+
+      {
+        key: 'audit-group',
+        label: '审核管理',
+        icon: 'Checked',
+        children: auditChildren
+      },
+
+      {
+        key: 'student-group',
+        label: '学生与活动',
+        icon: 'Trophy',
+        children: studentChildren
+      }
+
+    ]
+
+    if (canExportAllScopes.value) {
+
+      items.push(
+
+        {
+          key: 'score-export',
+          label: '加减分汇总导出',
+          icon: 'Download',
+          path: '/teacher/score-export'
+        }
+
+      )
+
+    }
+
+    items.push(
+
+      {
+        key: 'teacher-message',
+        label: '消息通知',
+        icon: 'Bell',
+        path: '/teacher/message'
+      }
+
+    )
+
+    return items
+
+  })
 
 
 async function loadPermissions() {

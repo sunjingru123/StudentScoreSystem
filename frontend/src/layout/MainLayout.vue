@@ -7,291 +7,13 @@
          左侧菜单
     ====================================================== -->
 
-    <el-aside
-      width="230px"
-      class="aside"
-    >
-
-      <!-- Logo -->
-
-      <div class="logo">
-
-        <div class="logo-icon">
-          🎓
-        </div>
-
-        <div class="logo-title">
-          学生综合测评系统
-        </div>
-
-        <div class="logo-subtitle">
-          学生端
-        </div>
-
-      </div>
-
-
-      <!-- =================================================
-           菜单
-      ================================================= -->
-
-      <el-menu
-        :default-active="route.path"
-        router
-        class="menu"
-      >
-
-
-        <!-- 首页 -->
-
-        <el-menu-item
-          index="/home"
-        >
-
-          <el-icon>
-            <House />
-          </el-icon>
-
-          <span>
-            首页
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 我的成绩 -->
-
-        <el-menu-item
-          index="/home/score"
-        >
-
-          <el-icon>
-            <Trophy />
-          </el-icon>
-
-          <span>
-            我的成绩
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 个人加分申请 -->
-
-        <el-menu-item
-          index="/home/apply"
-        >
-
-          <el-icon>
-            <DocumentAdd />
-          </el-icon>
-
-          <span>
-            个人证书申报
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 我的申请 -->
-
-        <el-menu-item
-          index="/home/record"
-        >
-
-          <el-icon>
-            <Document />
-          </el-icon>
-
-          <span>
-            我的申请记录
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 科研申报 -->
-
-        <el-menu-item
-          index="/home/research-apply"
-        >
-
-          <el-icon>
-            <DataAnalysis />
-          </el-icon>
-
-          <span>
-            科研申报
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 大创项目申报 -->
-
-        <el-menu-item
-          index="/home/innovation-apply"
-        >
-
-          <el-icon>
-            <EditPen />
-          </el-icon>
-
-          <span>
-            大创项目申报
-          </span>
-
-        </el-menu-item>
-
-
-
-
-
-        <!--
- ★ 档案部个人证书审核
- ★ 干事 / 副部长 / 部长均可审核
--->
-
-        <el-menu-item
-          v-if="archiveLeader"
-          index="/home/certificate-audit"
-        >
-
-          <el-icon>
-            <FolderChecked />
-          </el-icon>
-
-          <span>
-            个人证书审核
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 科研申报审核（档案部） -->
-
-        <el-menu-item
-          v-if="archiveLeader"
-          index="/home/research-audit"
-        >
-
-          <el-icon>
-            <DataAnalysis />
-          </el-icon>
-
-          <span>
-            科研申报审核
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- 大创项目审核（档案部） -->
-
-        <el-menu-item
-          v-if="archiveLeader"
-          index="/home/innovation-audit"
-        >
-
-          <el-icon>
-            <EditPen />
-          </el-icon>
-
-          <span>
-            大创项目审核
-          </span>
-
-        </el-menu-item>
-
-
-        <!--
- ★ 档案部部门加减分申报审核
- ★ 仅部长 / 副部长
--->
-
-        <el-menu-item
-          v-if="archiveApplyAudit"
-          index="/home/archive-department-audit"
-        >
-
-          <el-icon>
-            <Checked />
-          </el-icon>
-
-          <span>
-            部门申报审核
-          </span>
-
-        </el-menu-item>
-
-
-
-
-
-        <!--
- ★ 档案部学生成绩管理
- ★ 仅部长 / 副部长
--->
-
-        <el-menu-item
-          v-if="archiveScoreManager"
-          index="/home/student-scores"
-        >
-
-          <el-icon>
-            <DataAnalysis />
-          </el-icon>
-
-          <span>
-            学生成绩管理
-          </span>
-
-        </el-menu-item>
-
-
-        <!--
- ★ 困难学生名单导入
- ★ 档案部部长
--->
-
-        <el-menu-item
-          v-if="povertyImporter"
-          index="/home/poverty-import"
-        >
-
-          <el-icon>
-            <Upload />
-          </el-icon>
-
-          <span>
-            困难学生名单导入
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =================================================
-             消息
-        ================================================== -->
-
-        <el-menu-item
-          index="/home/message"
-        >
-
-          <el-icon>
-            <Bell />
-          </el-icon>
-
-          <span>
-            消息通知
-          </span>
-
-        </el-menu-item>
-
-
-      </el-menu>
-
-    </el-aside>
+        <SidebarNav
+      :items="sidebarItems"
+      title="学生综合测评系统"
+      subtitle="学生端"
+      storage-key="sidebar-student"
+      background="#304156"
+    />
 
 
     <!-- =====================================================
@@ -527,6 +249,7 @@
 <script setup>
 
 import {
+  computed,
   ref,
   onMounted
 } from 'vue'
@@ -562,6 +285,8 @@ import {
 
 
 import request from '@/utils/request'
+
+import SidebarNav from './SidebarNav.vue'
 
 
 const router =
@@ -601,6 +326,189 @@ const archiveApplyAudit =
 // 档案部部长：导入困难学生名单
 const povertyImporter =
   ref(false)
+
+
+// =========================================================
+// 侧边栏菜单（分组 + 权限过滤）
+// =========================================================
+
+const sidebarItems =
+  computed(() => {
+
+    const items = [
+
+      {
+        key: 'home',
+        label: '首页',
+        icon: 'House',
+        path: '/home'
+      },
+
+      {
+        key: 'score',
+        label: '我的成绩',
+        icon: 'Trophy',
+        path: '/home/score'
+      },
+
+      {
+        key: 'apply-group',
+        label: '申报中心',
+        icon: 'DocumentAdd',
+        children: [
+
+          {
+            key: 'apply',
+            label: '个人证书申报',
+            icon: 'DocumentAdd',
+            path: '/home/apply'
+          },
+
+          {
+            key: 'record',
+            label: '我的申请记录',
+            icon: 'Document',
+            path: '/home/record'
+          },
+
+          {
+            key: 'research-apply',
+            label: '科研申报',
+            icon: 'DataAnalysis',
+            path: '/home/research-apply'
+          },
+
+          {
+            key: 'innovation-apply',
+            label: '大创项目申报',
+            icon: 'EditPen',
+            path: '/home/innovation-apply'
+          }
+
+        ]
+      }
+
+    ]
+
+
+    /*
+     * 审核工作
+     */
+    const auditChildren = []
+
+    if (archiveLeader.value) {
+
+      auditChildren.push(
+
+        {
+          key: 'certificate-audit',
+          label: '个人证书审核',
+          icon: 'FolderChecked',
+          path: '/home/certificate-audit'
+        },
+
+        {
+          key: 'research-audit',
+          label: '科研申报审核',
+          icon: 'DataAnalysis',
+          path: '/home/research-audit'
+        },
+
+        {
+          key: 'innovation-audit',
+          label: '大创项目审核',
+          icon: 'EditPen',
+          path: '/home/innovation-audit'
+        }
+
+      )
+
+    }
+
+    if (archiveApplyAudit.value) {
+
+      auditChildren.push(
+
+        {
+          key: 'archive-department-audit',
+          label: '部门申报审核',
+          icon: 'Checked',
+          path: '/home/archive-department-audit'
+        }
+
+      )
+
+    }
+
+    if (auditChildren.length) {
+
+      items.push({
+        key: 'audit-group',
+        label: '审核工作',
+        icon: 'FolderChecked',
+        children: auditChildren
+      })
+
+    }
+
+
+    /*
+     * 档案管理
+     */
+    const archiveChildren = []
+
+    if (archiveScoreManager.value) {
+
+      archiveChildren.push(
+
+        {
+          key: 'student-scores',
+          label: '学生成绩管理',
+          icon: 'DataAnalysis',
+          path: '/home/student-scores'
+        }
+
+      )
+
+    }
+
+    if (povertyImporter.value) {
+
+      archiveChildren.push(
+
+        {
+          key: 'poverty-import',
+          label: '困难学生名单导入',
+          icon: 'Upload',
+          path: '/home/poverty-import'
+        }
+
+      )
+
+    }
+
+    if (archiveChildren.length) {
+
+      items.push({
+        key: 'archive-group',
+        label: '档案管理',
+        icon: 'DataAnalysis',
+        children: archiveChildren
+      })
+
+    }
+
+
+    items.push({
+      key: 'message',
+      label: '消息通知',
+      icon: 'Bell',
+      path: '/home/message'
+    })
+
+    return items
+
+  })
 
 
 // =========================================================

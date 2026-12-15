@@ -6,187 +6,13 @@
          左侧菜单
     ====================================================== -->
 
-    <el-aside
-      width="220px"
-      class="aside"
-    >
-
-      <div class="logo">
-
-        <div class="logo-title">
-          学生综合测评系统
-        </div>
-
-        <div class="logo-subtitle">
-          管理员后台
-        </div>
-
-      </div>
-
-      <el-menu
-        :default-active="route.path"
-        router
-        class="menu"
-      >
-
-        <el-menu-item
-          index="/admin/adminHome"
-        >
-
-          <el-icon>
-            <House />
-          </el-icon>
-
-          <span>
-            首页
-          </span>
-
-        </el-menu-item>
-
-
-        <el-menu-item
-          index="/admin/student"
-        >
-
-          <el-icon>
-            <User />
-          </el-icon>
-
-          <span>
-            学生管理
-          </span>
-
-        </el-menu-item>
-
-
-        <el-menu-item
-          index="/admin/teacher"
-        >
-
-          <el-icon>
-            <UserFilled />
-          </el-icon>
-
-          <span>
-            教师管理
-          </span>
-
-        </el-menu-item>
-
-
-        <el-menu-item
-          index="/admin/department"
-        >
-
-          <el-icon>
-            <OfficeBuilding />
-          </el-icon>
-
-          <span>
-            部门管理
-          </span>
-
-        </el-menu-item>
-
-
-        <el-menu-item index="/admin/poverty-center">
-          <el-icon><Tickets /></el-icon>
-          <span>贫困生管理</span>
-        </el-menu-item>
-
-        <el-menu-item
-          index="/admin/rule"
-        >
-
-          <el-icon>
-            <Tickets />
-          </el-icon>
-
-          <span>
-            评分项目管理
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =================================================
-             加减分调整
-        ================================================== -->
-
-        <el-menu-item
-          index="/admin/score-adjustment"
-        >
-
-          <el-icon>
-            <EditPen />
-          </el-icon>
-
-          <span>
-            加减分调整
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =================================================
-             Excel数据导入
-        ================================================== -->
-
-        <el-menu-item
-          index="/admin/excel-import"
-        >
-
-          <el-icon>
-            <Upload />
-          </el-icon>
-
-          <span>
-            Excel数据导入
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =================================================
-             学期管理
-        ================================================== -->
-
-        <el-menu-item
-          index="/admin/semester"
-        >
-
-          <el-icon>
-            <Calendar />
-          </el-icon>
-
-          <span>
-            学期管理
-          </span>
-
-        </el-menu-item>
-
-
-        <!-- =================================================
-             汇总导出
-        ================================================== -->
-
-        <el-menu-item
-          index="/admin/score-export"
-        >
-
-          <el-icon>
-            <Download />
-          </el-icon>
-
-          <span>
-            加减分汇总导出
-          </span>
-
-        </el-menu-item>
-
-      </el-menu>
-
-    </el-aside>
+        <SidebarNav
+      :items="sidebarItems"
+      title="学生综合测评系统"
+      subtitle="管理员后台"
+      storage-key="sidebar-admin"
+      background="#1f2937"
+    />
 
 
     <!-- =====================================================
@@ -501,6 +327,8 @@ import {
 
 import request from '@/utils/request'
 
+import SidebarNav from './SidebarNav.vue'
+
 
 import {
   House,
@@ -566,6 +394,115 @@ const adminName =
   user.realName ||
   user.username ||
   '管理员'
+
+
+/*
+ * =========================================================
+ * 侧边栏菜单（分组）
+ * =========================================================
+ */
+
+const sidebarItems =
+  computed(() => [
+
+    {
+      key: 'admin-home',
+      label: '首页',
+      icon: 'House',
+      path: '/admin/adminHome'
+    },
+
+    {
+      key: 'people-group',
+      label: '人员管理',
+      icon: 'User',
+      children: [
+
+        {
+          key: 'student',
+          label: '学生管理',
+          icon: 'User',
+          path: '/admin/student'
+        },
+
+        {
+          key: 'teacher',
+          label: '教师管理',
+          icon: 'UserFilled',
+          path: '/admin/teacher'
+        },
+
+        {
+          key: 'department',
+          label: '部门管理',
+          icon: 'OfficeBuilding',
+          path: '/admin/department'
+        },
+
+        {
+          key: 'poverty-center',
+          label: '贫困生管理',
+          icon: 'Tickets',
+          path: '/admin/poverty-center'
+        }
+
+      ]
+    },
+
+    {
+      key: 'academic-group',
+      label: '教务管理',
+      icon: 'Tickets',
+      children: [
+
+        {
+          key: 'rule',
+          label: '评分项目管理',
+          icon: 'Tickets',
+          path: '/admin/rule'
+        },
+
+        {
+          key: 'excel-import',
+          label: 'Excel数据导入',
+          icon: 'Upload',
+          path: '/admin/excel-import'
+        },
+
+        {
+          key: 'semester',
+          label: '学期管理',
+          icon: 'Calendar',
+          path: '/admin/semester'
+        }
+
+      ]
+    },
+
+    {
+      key: 'score-group',
+      label: '成绩管理',
+      icon: 'Download',
+      children: [
+
+        {
+          key: 'score-adjustment',
+          label: '加减分调整',
+          icon: 'EditPen',
+          path: '/admin/score-adjustment'
+        },
+
+        {
+          key: 'score-export',
+          label: '加减分汇总导出',
+          icon: 'Download',
+          path: '/admin/score-export'
+        }
+
+      ]
+    }
+
+  ])
 
 
 /*
