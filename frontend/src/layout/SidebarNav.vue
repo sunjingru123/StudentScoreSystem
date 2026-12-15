@@ -237,15 +237,21 @@
                 class="nav-children"
                 :class="{ open: isGroupOpen(item) }"
               >
-                <div class="nav-children-inner">
+                <TransitionGroup
+                  name="nav-drag"
+                  tag="div"
+                  class="nav-children-inner"
+                >
 
                   <button
-                    v-for="(child, cIndex) in visibleChildren(item)"
+                    v-for="(child, cIndex) in orderedChildren(item)"
                     :key="child.key"
                     type="button"
                     class="nav-item nav-sub-item"
                     :class="{ 'is-active': isActive(child) }"
                     :data-path="child.path"
+                    :data-child-key="child.key"
+                    :data-parent-key="item.key"
                     :style="{ '--i': cIndex + '' }"
                     @pointerdown="onItemPointerDown($event, child, item, index, false)"
                     @click="navigate(child.path)"
@@ -272,7 +278,7 @@
 
                     <span
                       class="drag-handle"
-                      title="拖拽到收藏区收藏"
+                      title="拖动调整顺序 / 拖到收藏区收藏"
                       @pointerdown.stop="onHandlePointerDown($event, child, item, index, false)"
                       @click.stop.prevent
                     >
@@ -289,7 +295,7 @@
 
                   </button>
 
-                </div>
+                </TransitionGroup>
               </div>
 
             </template>
@@ -683,6 +689,8 @@ const sidebarWidth = computed(() => {
 
 const customOrder = ref([])
 
+const childOrderMap = ref({})
+
 const favoriteKeys = ref([])
 
 
@@ -881,6 +889,56 @@ function visibleChildren(item) {
   return item && Array.isArray(item.children)
     ? item.children
     : []
+
+}
+
+function orderedChildren(item) {
+
+  const list = visibleChildren(item)
+
+  if (!item || !item.key) {
+
+    return list
+
+  }
+
+  const saved = childOrderMap.value[item.key]
+
+  if (!Array.isArray(saved) || !saved.length) {
+
+    return list
+
+  }
+
+  const byKey = new Map(list.map(child => [child.key, child]))
+
+  const result = []
+
+  saved.forEach(key => {
+
+    if (byKey.has(key)) {
+
+      result.push(byKey.get(key))
+
+      byKey.delete(key)
+
+    }
+
+  })
+
+  list.forEach(child => {
+
+    if (byKey.has(child.key)) {
+
+      result.push(child)
+
+      byKey.delete(child.key)
+
+    }
+
+  })
+
+  return result
 
 }
 
@@ -1303,6 +1361,11 @@ function buildDragPayload(
         source = 'sidebar'
 ) {
 
+  const resolvedSource =
+    source === 'sidebar' && !isTopLevel
+      ? 'sub'
+      : source
+
   return {
 
     key: node.key,
@@ -1317,13 +1380,15 @@ function buildDragPayload(
 
     topIndex,
 
-    source,
+    parentKey: isTopLevel ? null : topItem.key,
+
+    source: resolvedSource,
 
     isTopLevel,
 
-    canReorder: isTopLevel === true,
+    canReorder: isTopLevel === true || resolvedSource === 'sub',
 
-    canFavorite: source === 'sidebar' && !isGroup(node),
+    canFavorite: resolvedSource !== 'favorites' && !isGroup(node),
 
     startX: event.clientX,
 
@@ -1696,6 +1761,81 @@ function updateDragTarget(clientX, clientY) {
 
   }
 
+  /*
+   * 分组内子菜单拖拽排序
+   */
+  if (drag.source === 'sub') {
+
+    const childEl =
+      el ? el.closest('.nav-sub-item[data-child-key]') : null
+
+    if (!childEl) {
+
+      return
+
+    }
+
+    const parentKey =
+      childEl.getAttribute('data-parent-key')
+
+    if (parentKey !== drag.parentKey) {
+
+      return
+
+    }
+
+    const targetKey =
+      childEl.getAttribute('data-child-key')
+
+    if (!targetKey || targetKey === drag.key) {
+
+      return
+
+    }
+
+    const parent =
+      orderedItems.value.find(item => item.key === parentKey)
+
+    if (!parent) {
+
+      return
+
+    }
+
+    const keys =
+      orderedChildren(parent).map(child => child.key)
+
+    const fromIndex = keys.indexOf(drag.key)
+
+    const toIndex = keys.indexOf(targetKey)
+
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex === toIndex
+    ) {
+
+      return
+
+    }
+
+    const [movedKey] = keys.splice(fromIndex, 1)
+
+    keys.splice(toIndex, 0, movedKey)
+
+    childOrderMap.value = {
+      ...childOrderMap.value,
+      [parentKey]: keys
+    }
+
+    dragOrderChanged = true
+
+    updateIndicator()
+
+    return
+
+  }
+
   const entryEl =
     el ? el.closest('.nav-entry') : null
 
@@ -1792,12 +1932,23 @@ function onDragPointerUp() {
 
       }
 
-      if (dragOrderChanged && customOrder.value.length) {
+      if (dragOrderChanged) {
 
-        writeStorage(
-          'order',
-          JSON.stringify(customOrder.value)
-        )
+        if (drag.source === 'sub') {
+
+          writeStorage(
+            'childOrder',
+            JSON.stringify(childOrderMap.value)
+          )
+
+        } else if (customOrder.value.length) {
+
+          writeStorage(
+            'order',
+            JSON.stringify(customOrder.value)
+          )
+
+        }
 
       }
 
@@ -1960,6 +2111,46 @@ onMounted(() => {
   } catch (error) {
 
     customOrder.value = []
+
+  }
+
+  try {
+
+    const raw = readStorage('childOrder', '')
+
+    if (raw) {
+
+      const parsed = JSON.parse(raw)
+
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed)
+      ) {
+
+        const map = {}
+
+        Object.keys(parsed).forEach(key => {
+
+          if (Array.isArray(parsed[key])) {
+
+            map[key] = parsed[key].filter(
+              itemKey => typeof itemKey === 'string'
+            )
+
+          }
+
+        })
+
+        childOrderMap.value = map
+
+      }
+
+    }
+
+  } catch (error) {
+
+    childOrderMap.value = {}
 
   }
 
