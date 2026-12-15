@@ -104,15 +104,17 @@
             class="favorites-list"
           >
             <div
-              v-for="fav in favoriteItems"
+              v-for="(fav, fIndex) in favoriteItems"
               :key="'fav-' + fav.key"
               class="favorite-entry"
+              :data-fav-key="fav.key"
             >
               <button
                 type="button"
                 class="nav-item nav-fav-item"
                 :class="{ 'is-active': isActive(fav) }"
                 :data-path="fav.path"
+                @pointerdown="onFavoriteItemPointerDown($event, fav, fIndex)"
                 @click="navigate(fav.path)"
               >
                 <el-icon class="nav-icon">
@@ -127,9 +129,27 @@
                   class="fav-remove"
                   title="取消收藏"
                   @click.stop.prevent="removeFavorite(fav.key)"
+                  @pointerdown.stop
                 >
                   <Close />
                 </el-icon>
+
+                <span
+                  class="drag-handle"
+                  title="拖动调整收藏顺序"
+                  @pointerdown.stop="onFavoriteHandlePointerDown($event, fav, fIndex)"
+                  @click.stop.prevent
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  >
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </span>
               </button>
             </div>
           </div>
@@ -194,14 +214,22 @@
                   <ArrowDown />
                 </el-icon>
 
-                <el-icon
+                <span
                   class="drag-handle"
                   title="拖动排序"
                   @pointerdown.stop="onHandlePointerDown($event, item, item, index, true)"
                   @click.stop.prevent
                 >
-                  <Rank />
-                </el-icon>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  >
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </span>
 
               </button>
 
@@ -242,14 +270,22 @@
                       <Star v-else />
                     </el-icon>
 
-                    <el-icon
+                    <span
                       class="drag-handle"
                       title="拖拽到收藏区收藏"
                       @pointerdown.stop="onHandlePointerDown($event, child, item, index, false)"
                       @click.stop.prevent
                     >
-                      <Rank />
-                    </el-icon>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      >
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                      </svg>
+                    </span>
 
                   </button>
 
@@ -290,14 +326,22 @@
                   <Star v-else />
                 </el-icon>
 
-                <el-icon
+                <span
                   class="drag-handle"
                   title="拖动排序 / 拖到收藏区收藏"
                   @pointerdown.stop="onHandlePointerDown($event, item, item, index, true)"
                   @click.stop.prevent
                 >
-                  <Rank />
-                </el-icon>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  >
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </span>
 
               </button>
 
@@ -1255,7 +1299,8 @@ function buildDragPayload(
         node,
         topItem,
         topIndex,
-        isTopLevel
+        isTopLevel,
+        source = 'sidebar'
 ) {
 
   return {
@@ -1272,17 +1317,41 @@ function buildDragPayload(
 
     topIndex,
 
+    source,
+
     isTopLevel,
 
     canReorder: isTopLevel === true,
 
-    canFavorite: !isGroup(node),
+    canFavorite: source === 'sidebar' && !isGroup(node),
 
     startX: event.clientX,
 
     startY: event.clientY,
 
     active: false
+
+  }
+
+}
+
+function capturePointer(event) {
+
+  try {
+
+    if (
+      event.currentTarget &&
+      typeof event.currentTarget.setPointerCapture === 'function' &&
+      event.pointerId !== undefined
+    ) {
+
+      event.currentTarget.setPointerCapture(event.pointerId)
+
+    }
+
+  } catch (error) {
+
+    // 部分环境不支持指针捕获，忽略
 
   }
 
@@ -1318,6 +1387,8 @@ function onItemPointerDown(
 
   }
 
+  capturePointer(event)
+
   beginDragWatch(
     event,
     buildDragPayload(
@@ -1326,7 +1397,8 @@ function onItemPointerDown(
       topItem,
       topIndex,
       isTopLevel
-    )
+    ),
+    false
   )
 
 }
@@ -1355,6 +1427,8 @@ function onHandlePointerDown(
 
   event.preventDefault()
 
+  capturePointer(event)
+
   beginDragWatch(
     event,
     buildDragPayload(
@@ -1363,18 +1437,129 @@ function onHandlePointerDown(
       topItem,
       topIndex,
       isTopLevel
-    )
+    ),
+    true
   )
 
 }
 
-function beginDragWatch(event, payload) {
+function onFavoriteItemPointerDown(
+        event,
+        fav,
+        favIndex
+) {
+
+  if (isCollapsed.value) {
+
+    return
+
+  }
+
+  if (event.pointerType !== 'mouse') {
+
+    return
+
+  }
+
+  if (event.button !== undefined && event.button !== 0) {
+
+    return
+
+  }
+
+  capturePointer(event)
+
+  beginDragWatch(
+    event,
+    buildDragPayload(
+      event,
+      fav,
+      fav,
+      favIndex,
+      true,
+      'favorites'
+    ),
+    false
+  )
+
+}
+
+function onFavoriteHandlePointerDown(
+        event,
+        fav,
+        favIndex
+) {
+
+  if (isCollapsed.value) {
+
+    return
+
+  }
+
+  if (event.pointerType === 'mouse'
+    && event.button !== undefined
+    && event.button !== 0) {
+
+    return
+
+  }
+
+  event.preventDefault()
+
+  capturePointer(event)
+
+  beginDragWatch(
+    event,
+    buildDragPayload(
+      event,
+      fav,
+      fav,
+      favIndex,
+      true,
+      'favorites'
+    ),
+    true
+  )
+
+}
+
+function activateDrag(drag, clientX, clientY) {
+
+  drag.active = true
+
+  dragState.value = drag
+
+  dragGhost.x = clientX
+
+  dragGhost.y = clientY
+
+  closeFlyout()
+
+  document.body.classList.add('sidebar-item-dragging')
+
+}
+
+function beginDragWatch(event, payload, immediate) {
 
   cleanupDrag()
 
   pendingDrag = payload
 
   dragOrderChanged = false
+
+  if (immediate) {
+
+    /*
+     * 从拖拽手柄按下时立即进入拖拽态，
+     * 不依赖是否产生足够的位移。
+     */
+    activateDrag(
+      payload,
+      event.clientX,
+      event.clientY
+    )
+
+  }
 
   window.addEventListener('pointermove', onDragPointerMove)
 
@@ -1400,23 +1585,17 @@ function onDragPointerMove(event) {
 
     const dy = event.clientY - drag.startY
 
-    if (Math.sqrt(dx * dx + dy * dy) < 6) {
+    if (Math.sqrt(dx * dx + dy * dy) < 5) {
 
       return
 
     }
 
-    drag.active = true
-
-    dragState.value = drag
-
-    dragGhost.x = event.clientX
-
-    dragGhost.y = event.clientY
-
-    closeFlyout()
-
-    document.body.classList.add('sidebar-item-dragging')
+    activateDrag(
+      drag,
+      event.clientX,
+      event.clientY
+    )
 
   }
 
@@ -1456,6 +1635,62 @@ function updateDragTarget(clientX, clientY) {
   }
 
   if (!drag.canReorder) {
+
+    return
+
+  }
+
+  /*
+   * 收藏区内部拖拽排序
+   */
+  if (drag.source === 'favorites') {
+
+    const favEntryEl =
+      el ? el.closest('.favorite-entry') : null
+
+    if (!favEntryEl) {
+
+      return
+
+    }
+
+    const targetKey =
+      favEntryEl.getAttribute('data-fav-key')
+
+    if (!targetKey || targetKey === drag.key) {
+
+      return
+    }
+
+    const keys =
+      favoriteItems.value.map(item => item.key)
+
+    const fromIndex = keys.indexOf(drag.key)
+
+    const toIndex = keys.indexOf(targetKey)
+
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex === toIndex
+    ) {
+
+      return
+
+    }
+
+    const [movedKey] = keys.splice(fromIndex, 1)
+
+    keys.splice(toIndex, 0, movedKey)
+
+    const hiddenKeys =
+      favoriteKeys.value.filter(key => !keys.includes(key))
+
+    favoriteKeys.value = [...keys, ...hiddenKeys]
+
+    dragOrderChanged = true
+
+    updateIndicator()
 
     return
 
@@ -1541,18 +1776,30 @@ function onDragPointerUp() {
     }, 200)
 
 
-    if (favoriteDropActive.value && drag.canFavorite) {
+    if (drag.source === 'favorites') {
 
-      addFavorite(drag.key)
+      if (dragOrderChanged) {
 
-    }
+        persistFavorites()
 
-    if (dragOrderChanged && customOrder.value.length) {
+      }
 
-      writeStorage(
-        'order',
-        JSON.stringify(customOrder.value)
-      )
+    } else {
+
+      if (favoriteDropActive.value && drag.canFavorite) {
+
+        addFavorite(drag.key)
+
+      }
+
+      if (dragOrderChanged && customOrder.value.length) {
+
+        writeStorage(
+          'order',
+          JSON.stringify(customOrder.value)
+        )
+
+      }
 
     }
 
@@ -2037,12 +2284,24 @@ watch(isCollapsed, () => {
   color: #7e8da0;
 }
 
+.favorite-entry {
+  position: relative;
+}
+
 .favorites-section .nav-item {
   width: 100%;
   height: 40px;
   margin: 0;
   padding: 0 10px;
   font-size: 14px;
+}
+
+.favorite-entry .drag-handle {
+  opacity: .55;
+}
+
+.favorite-entry:hover .drag-handle {
+  opacity: 1;
 }
 
 .fav-remove {
@@ -2191,23 +2450,36 @@ watch(isCollapsed, () => {
 
 .drag-handle {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   font-size: 14px;
-  color: rgba(255, 255, 255, .4);
-  opacity: 0;
+  color: rgba(255, 255, 255, .45);
+  opacity: .5;
   cursor: grab;
   touch-action: none;
   transition: opacity .18s ease, color .18s ease;
 }
 
-.nav-entry:hover .drag-handle {
+.drag-handle svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.nav-entry:hover .drag-handle,
+.favorite-entry:hover .drag-handle {
   opacity: 1;
 }
 
 .drag-handle:hover {
-  color: rgba(255, 255, 255, .85);
+  color: rgba(255, 255, 255, .9);
 }
 
-.nav-entry:active .drag-handle {
+.nav-entry:active .drag-handle,
+.favorite-entry:active .drag-handle {
   cursor: grabbing;
 }
 
