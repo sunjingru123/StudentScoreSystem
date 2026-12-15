@@ -2,7 +2,11 @@
 
   <aside
     class="sidebar-nav"
-    :class="{ collapsed: isCollapsed, resizing }"
+    :class="{
+      collapsed: isCollapsed,
+      resizing,
+      'is-dragging': Boolean(dragState)
+    }"
     :style="{ width: sidebarWidth + 'px', background }"
   >
 
@@ -29,6 +33,19 @@
         </div>
       </div>
 
+      <!-- 顶部收起按钮（展开状态可见） -->
+      <button
+        v-if="!isCollapsed"
+        type="button"
+        class="collapse-icon-btn"
+        title="收起侧边栏"
+        @click="toggleCollapse"
+      >
+        <el-icon>
+          <Fold />
+        </el-icon>
+      </button>
+
     </div>
 
 
@@ -53,6 +70,84 @@
         class="menu-list"
       >
 
+        <!-- =============================================
+             收藏区（可将菜单项拖拽到这里，也可点击星标收藏）
+        ============================================== -->
+
+        <div
+          v-show="!isCollapsed"
+          class="favorites-section"
+          :class="{
+            'is-empty': favoriteItems.length === 0,
+            'drop-active': favoriteDropActive
+          }"
+          data-favorites-drop="true"
+        >
+
+          <div class="favorites-header">
+            <el-icon class="favorites-icon">
+              <StarFilled />
+            </el-icon>
+
+            <span>收藏</span>
+
+            <span
+              v-if="favoriteItems.length"
+              class="favorites-count"
+            >
+              {{ favoriteItems.length }}
+            </span>
+          </div>
+
+          <div
+            v-if="favoriteItems.length"
+            class="favorites-list"
+          >
+            <div
+              v-for="fav in favoriteItems"
+              :key="'fav-' + fav.key"
+              class="favorite-entry"
+            >
+              <button
+                type="button"
+                class="nav-item nav-fav-item"
+                :class="{ 'is-active': isActive(fav) }"
+                :data-path="fav.path"
+                @click="navigate(fav.path)"
+              >
+                <el-icon class="nav-icon">
+                  <component :is="iconOf(fav.icon)" />
+                </el-icon>
+
+                <span class="nav-label">
+                  {{ fav.label }}
+                </span>
+
+                <el-icon
+                  class="fav-remove"
+                  title="取消收藏"
+                  @click.stop.prevent="removeFavorite(fav.key)"
+                >
+                  <Close />
+                </el-icon>
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-else
+            class="favorites-empty"
+          >
+            拖拽菜单项到这里收藏
+          </div>
+
+        </div>
+
+
+        <!-- =============================================
+             一级菜单（可拖拽排序，拖入收藏区收藏）
+        ============================================== -->
+
         <TransitionGroup
           name="nav-drag"
           tag="div"
@@ -65,13 +160,10 @@
             class="nav-entry"
             :class="{
               'is-group': isGroup(item),
-              dragging: dragKey === item.key
+              dragging: dragState && dragState.key === item.key
             }"
-            :draggable="!isCollapsed"
-            @dragstart="onDragStart($event, index, item)"
-            @dragover.prevent="onDragOver(index)"
-            @drop.prevent
-            @dragend="onDragEnd"
+            :data-entry-key="item.key"
+            :data-entry-index="index"
             @mouseenter="onEntryEnter($event, item)"
             @mouseleave="onEntryLeave"
           >
@@ -86,6 +178,7 @@
                   'is-parent-active': groupHasActive(item),
                   'is-open': isGroupOpen(item)
                 }"
+                @pointerdown="onItemPointerDown($event, item, item, index, true)"
                 @click="onGroupClick(item, $event)"
               >
 
@@ -103,6 +196,8 @@
 
                 <el-icon
                   class="drag-handle"
+                  title="拖动排序"
+                  @pointerdown.stop="onHandlePointerDown($event, item, item, index, true)"
                   @click.stop.prevent
                 >
                   <Rank />
@@ -124,6 +219,7 @@
                     :class="{ 'is-active': isActive(child) }"
                     :data-path="child.path"
                     :style="{ '--i': cIndex + '' }"
+                    @pointerdown="onItemPointerDown($event, child, item, index, false)"
                     @click="navigate(child.path)"
                   >
 
@@ -134,6 +230,26 @@
                     <span class="nav-label">
                       {{ child.label }}
                     </span>
+
+                    <el-icon
+                      class="fav-toggle"
+                      :class="{ 'is-fav': isFavorite(child.key) }"
+                      :title="isFavorite(child.key) ? '取消收藏' : '收藏'"
+                      @click.stop.prevent="toggleFavorite(child.key)"
+                      @pointerdown.stop
+                    >
+                      <StarFilled v-if="isFavorite(child.key)" />
+                      <Star v-else />
+                    </el-icon>
+
+                    <el-icon
+                      class="drag-handle"
+                      title="拖拽到收藏区收藏"
+                      @pointerdown.stop="onHandlePointerDown($event, child, item, index, false)"
+                      @click.stop.prevent
+                    >
+                      <Rank />
+                    </el-icon>
 
                   </button>
 
@@ -151,6 +267,7 @@
                 :class="{ 'is-active': isActive(item) }"
                 :data-path="item.path"
                 :title="isCollapsed ? item.label : ''"
+                @pointerdown="onItemPointerDown($event, item, item, index, true)"
                 @click="navigate(item.path)"
               >
 
@@ -163,7 +280,20 @@
                 </span>
 
                 <el-icon
+                  class="fav-toggle"
+                  :class="{ 'is-fav': isFavorite(item.key) }"
+                  :title="isFavorite(item.key) ? '取消收藏' : '收藏'"
+                  @click.stop.prevent="toggleFavorite(item.key)"
+                  @pointerdown.stop
+                >
+                  <StarFilled v-if="isFavorite(item.key)" />
+                  <Star v-else />
+                </el-icon>
+
+                <el-icon
                   class="drag-handle"
+                  title="拖动排序 / 拖到收藏区收藏"
+                  @pointerdown.stop="onHandlePointerDown($event, item, item, index, true)"
                   @click.stop.prevent
                 >
                   <Rank />
@@ -225,11 +355,12 @@
 
 
     <!-- =================================================
-         收起状态下的悬浮二级菜单
+         悬浮层：收起状态二级菜单 / 拖拽中元素
     ================================================== -->
 
     <Teleport to="body">
 
+      <!-- 悬浮二级菜单 -->
       <Transition name="flyout">
 
         <div
@@ -244,7 +375,10 @@
           @mouseleave="scheduleFlyoutClose"
         >
 
-          <div class="nav-flyout-title">
+          <div
+            v-if="flyout.label"
+            class="nav-flyout-title"
+          >
             {{ flyout.label }}
           </div>
 
@@ -275,6 +409,28 @@
 
       </Transition>
 
+
+      <!-- 拖拽跟随影子 -->
+      <div
+        v-if="dragState"
+        class="drag-ghost"
+        :style="{
+          left: dragGhost.x + 'px',
+          top: dragGhost.y + 'px',
+          background
+        }"
+      >
+
+        <el-icon>
+          <component :is="iconOf(dragState.icon)" />
+        </el-icon>
+
+        <span>
+          {{ dragState.label }}
+        </span>
+
+      </div>
+
     </Teleport>
 
   </aside>
@@ -304,6 +460,7 @@ import {
   Bell,
   Calendar,
   Checked,
+  Close,
   Collection,
   DataAnalysis,
   Delete,
@@ -320,6 +477,8 @@ import {
   Menu,
   OfficeBuilding,
   Rank,
+  Star,
+  StarFilled,
   Tickets,
   Trophy,
   Upload,
@@ -383,6 +542,7 @@ const iconMap = {
   Bell,
   Calendar,
   Checked,
+  Close,
   Collection,
   DataAnalysis,
   Delete,
@@ -397,6 +557,8 @@ const iconMap = {
   Menu,
   OfficeBuilding,
   Rank,
+  Star,
+  StarFilled,
   Tickets,
   Trophy,
   Upload,
@@ -477,6 +639,8 @@ const sidebarWidth = computed(() => {
 
 const customOrder = ref([])
 
+const favoriteKeys = ref([])
+
 
 /* =========================================================
    菜单排序（拖拽排序结果）
@@ -528,6 +692,130 @@ const orderedItems = computed(() => {
   return result
 
 })
+
+
+/* =========================================================
+   收藏
+========================================================= */
+
+const leafMap = computed(() => {
+
+  const map = new Map()
+
+  const list = Array.isArray(props.items)
+    ? props.items
+    : []
+
+  list.forEach(item => {
+
+    if (!item) {
+
+      return
+
+    }
+
+    if (isGroup(item)) {
+
+      visibleChildren(item).forEach(child => {
+
+        if (child && child.path) {
+
+          map.set(child.key, child)
+
+        }
+
+      })
+
+    } else if (item.path) {
+
+      map.set(item.key, item)
+
+    }
+
+  })
+
+  return map
+
+})
+
+const favoriteItems = computed(() => {
+
+  const result = []
+
+  favoriteKeys.value.forEach(key => {
+
+    const node = leafMap.value.get(key)
+
+    if (node) {
+
+      result.push(node)
+
+    }
+
+  })
+
+  return result
+
+})
+
+function isFavorite(key) {
+
+  return favoriteKeys.value.includes(key)
+
+}
+
+function persistFavorites() {
+
+  writeStorage(
+    'favorites',
+    JSON.stringify(favoriteKeys.value)
+  )
+
+}
+
+function addFavorite(key) {
+
+  if (!key || !leafMap.value.has(key) || isFavorite(key)) {
+
+    return
+
+  }
+
+  favoriteKeys.value = [
+    ...favoriteKeys.value,
+    key
+  ]
+
+  persistFavorites()
+
+  updateIndicator()
+
+}
+
+function removeFavorite(key) {
+
+  favoriteKeys.value =
+    favoriteKeys.value.filter(item => item !== key)
+
+  persistFavorites()
+
+  updateIndicator()
+
+}
+
+function toggleFavorite(key) {
+
+  if (isFavorite(key)) {
+
+    removeFavorite(key)
+
+  } else {
+
+    addFavorite(key)
+
+  }
+
+}
 
 
 /* =========================================================
@@ -692,8 +980,13 @@ function measureIndicator() {
 
   }
 
+  /*
+   * 收藏区里的快捷项优先作为指示器目标；
+   * 没有收藏命中时再选普通菜单项。
+   */
   const el =
-    container.querySelector('.nav-item.is-active')
+    container.querySelector('.favorites-section .nav-item.is-active')
+    || container.querySelector('.nav-item.is-active')
 
   if (!el) {
 
@@ -773,7 +1066,7 @@ function onGroupClick(item, event) {
 
   if (isCollapsed.value) {
 
-    toggleOrShowFlyout(item, event)
+    showFlyout(item, event)
 
     return
 
@@ -785,7 +1078,7 @@ function onGroupClick(item, event) {
 
 
 /* =========================================================
-   收起状态下的悬浮二级菜单
+   收起状态下的悬浮二级菜单 / 图标提示
 ========================================================= */
 
 const flyout = reactive({
@@ -825,7 +1118,7 @@ function scheduleFlyoutClose() {
 
     closeFlyout()
 
-  }, 160)
+  }, 180)
 
 }
 
@@ -839,14 +1132,12 @@ function closeFlyout() {
 
 }
 
-function positionFlyout(item, event) {
+function positionFlyout(item, event, children, showTitle) {
 
   const el = event?.currentTarget || event?.target
 
-  const children = visibleChildren(item)
-
   const estimatedHeight =
-    52 + children.length * 44
+    (showTitle ? 40 : 12) + children.length * 44
 
   let top = 80
 
@@ -872,7 +1163,7 @@ function positionFlyout(item, event) {
 
   flyout.left = left
 
-  flyout.label = item.label
+  flyout.label = showTitle ? item.label : ''
 
   flyout.children = children
 
@@ -890,7 +1181,9 @@ function showFlyout(item, event) {
 
   }
 
-  const children = visibleChildren(item)
+  const children = isGroup(item)
+    ? visibleChildren(item)
+    : [item]
 
   if (!children.length) {
 
@@ -900,36 +1193,13 @@ function showFlyout(item, event) {
 
   clearFlyoutTimer()
 
-  positionFlyout(item, event)
-
-}
-
-function toggleOrShowFlyout(item, event) {
-
-  if (
-    flyout.visible &&
-    flyout.groupKey === item.key
-  ) {
-
-    closeFlyout()
-
-    return
-
-  }
-
-  showFlyout(item, event)
+  positionFlyout(item, event, children, isGroup(item))
 
 }
 
 function onEntryEnter(event, item) {
 
   if (!isCollapsed.value) {
-
-    return
-
-  }
-
-  if (!isGroup(item)) {
 
     return
 
@@ -963,46 +1233,263 @@ function onFlyoutItemClick(child) {
 
 
 /* =========================================================
-   拖拽排序
+   指针拖拽：菜单排序 + 拖入收藏
 ========================================================= */
 
-const dragKey = ref(null)
+const dragState = ref(null)
 
-const dragIndex = ref(null)
+const favoriteDropActive = ref(false)
 
-let dragActivated = false
+const dragGhost = reactive({
+  x: 0,
+  y: 0
+})
 
-function onDragStart(event, index, item) {
+let pendingDrag = null
 
-  if (isCollapsed.value) {
+let dragOrderChanged = false
 
-    event.preventDefault()
 
-    return
+function buildDragPayload(
+        event,
+        node,
+        topItem,
+        topIndex,
+        isTopLevel
+) {
 
-  }
+  return {
 
-  dragKey.value = item.key
+    key: node.key,
 
-  dragIndex.value = index
+    node,
 
-  dragActivated = true
+    icon: node.icon,
 
-  closeFlyout()
+    label: node.label,
 
-  if (event.dataTransfer) {
+    topItem,
 
-    event.dataTransfer.effectAllowed = 'move'
+    topIndex,
 
-    event.dataTransfer.setData('text/plain', item.key)
+    isTopLevel,
+
+    canReorder: isTopLevel === true,
+
+    canFavorite: !isGroup(node),
+
+    startX: event.clientX,
+
+    startY: event.clientY,
+
+    active: false
 
   }
 
 }
 
-function onDragOver(index) {
+function onItemPointerDown(
+        event,
+        node,
+        topItem,
+        topIndex,
+        isTopLevel
+) {
 
-  if (dragIndex.value === null || dragIndex.value === index) {
+  if (isCollapsed.value) {
+
+    return
+
+  }
+
+  /*
+   * 触屏下整项拖动容易和滚动冲突，
+   * 触屏统一通过右侧拖拽手柄操作。
+   */
+  if (event.pointerType !== 'mouse') {
+
+    return
+
+  }
+
+  if (event.button !== undefined && event.button !== 0) {
+
+    return
+
+  }
+
+  beginDragWatch(
+    event,
+    buildDragPayload(
+      event,
+      node,
+      topItem,
+      topIndex,
+      isTopLevel
+    )
+  )
+
+}
+
+function onHandlePointerDown(
+        event,
+        node,
+        topItem,
+        topIndex,
+        isTopLevel
+) {
+
+  if (isCollapsed.value) {
+
+    return
+
+  }
+
+  if (event.pointerType === 'mouse'
+    && event.button !== undefined
+    && event.button !== 0) {
+
+    return
+
+  }
+
+  event.preventDefault()
+
+  beginDragWatch(
+    event,
+    buildDragPayload(
+      event,
+      node,
+      topItem,
+      topIndex,
+      isTopLevel
+    )
+  )
+
+}
+
+function beginDragWatch(event, payload) {
+
+  cleanupDrag()
+
+  pendingDrag = payload
+
+  dragOrderChanged = false
+
+  window.addEventListener('pointermove', onDragPointerMove)
+
+  window.addEventListener('pointerup', onDragPointerUp)
+
+  window.addEventListener('pointercancel', onDragPointerCancel)
+
+}
+
+function onDragPointerMove(event) {
+
+  const drag = pendingDrag
+
+  if (!drag) {
+
+    return
+
+  }
+
+  if (!drag.active) {
+
+    const dx = event.clientX - drag.startX
+
+    const dy = event.clientY - drag.startY
+
+    if (Math.sqrt(dx * dx + dy * dy) < 6) {
+
+      return
+
+    }
+
+    drag.active = true
+
+    dragState.value = drag
+
+    dragGhost.x = event.clientX
+
+    dragGhost.y = event.clientY
+
+    closeFlyout()
+
+    document.body.classList.add('sidebar-item-dragging')
+
+  }
+
+  event.preventDefault()
+
+  dragGhost.x = event.clientX
+
+  dragGhost.y = event.clientY
+
+  updateDragTarget(event.clientX, event.clientY)
+
+}
+
+function updateDragTarget(clientX, clientY) {
+
+  const drag = dragState.value
+
+  if (!drag) {
+
+    return
+
+  }
+
+  const el = document.elementFromPoint(clientX, clientY)
+
+  const favoritesEl =
+    el && drag.canFavorite
+      ? el.closest('[data-favorites-drop]')
+      : null
+
+  favoriteDropActive.value = Boolean(favoritesEl)
+
+  if (favoritesEl) {
+
+    return
+
+  }
+
+  if (!drag.canReorder) {
+
+    return
+
+  }
+
+  const entryEl =
+    el ? el.closest('.nav-entry') : null
+
+  if (!entryEl) {
+
+    return
+
+  }
+
+  const targetKey =
+    entryEl.getAttribute('data-entry-key')
+
+  if (!targetKey || targetKey === drag.key) {
+
+    return
+
+  }
+
+  const fromIndex =
+    orderedItems.value.findIndex(item => item.key === drag.key)
+
+  const toIndex =
+    orderedItems.value.findIndex(item => item.key === targetKey)
+
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex === toIndex
+  ) {
 
     return
 
@@ -1011,44 +1498,95 @@ function onDragOver(index) {
   const keys =
     orderedItems.value.map(item => item.key)
 
-  const movedKey = keys[dragIndex.value]
+  const [movedKey] = keys.splice(fromIndex, 1)
 
-  if (movedKey === undefined) {
-
-    return
-
-  }
-
-  keys.splice(dragIndex.value, 1)
-
-  keys.splice(index, 0, movedKey)
+  keys.splice(toIndex, 0, movedKey)
 
   customOrder.value = keys
 
-  dragIndex.value = index
+  dragOrderChanged = true
 
   updateIndicator()
 
 }
 
-function onDragEnd() {
+function onDragPointerUp() {
 
-  if (dragActivated && customOrder.value.length) {
+  const drag = pendingDrag
 
-    writeStorage(
-      'order',
-      JSON.stringify(customOrder.value)
-    )
+  const wasActive = Boolean(drag && drag.active)
+
+  if (wasActive) {
+
+    /*
+     * 拖拽结束后拦截一次紧随其后的 click，
+     * 避免误触发菜单跳转 / 分组展开。
+     */
+    const blocker = (event) => {
+
+      event.stopPropagation()
+
+      event.preventDefault()
+
+      window.removeEventListener('click', blocker, true)
+
+    }
+
+    window.addEventListener('click', blocker, true)
+
+    setTimeout(() => {
+
+      window.removeEventListener('click', blocker, true)
+
+    }, 200)
+
+
+    if (favoriteDropActive.value && drag.canFavorite) {
+
+      addFavorite(drag.key)
+
+    }
+
+    if (dragOrderChanged && customOrder.value.length) {
+
+      writeStorage(
+        'order',
+        JSON.stringify(customOrder.value)
+      )
+
+    }
 
   }
 
-  dragActivated = false
-
-  dragKey.value = null
-
-  dragIndex.value = null
+  cleanupDrag()
 
   updateIndicator()
+
+}
+
+function onDragPointerCancel() {
+
+  cleanupDrag()
+
+  updateIndicator()
+
+}
+
+function cleanupDrag() {
+
+  window.removeEventListener('pointermove', onDragPointerMove)
+
+  window.removeEventListener('pointerup', onDragPointerUp)
+
+  window.removeEventListener('pointercancel', onDragPointerCancel)
+
+  document.body.classList.remove('sidebar-item-dragging')
+
+  pendingDrag = null
+
+  dragState.value = null
+
+  favoriteDropActive.value = false
 
 }
 
@@ -1137,7 +1675,7 @@ function onWindowResize() {
 onMounted(() => {
 
   /*
-   * 恢复本地偏好：折叠状态 / 宽度 / 排序
+   * 恢复本地偏好：折叠状态 / 宽度 / 排序 / 收藏
    */
   isCollapsed.value =
     readStorage('collapsed', 'false') === 'true'
@@ -1178,13 +1716,36 @@ onMounted(() => {
 
   }
 
+  try {
+
+    const raw = readStorage('favorites', '')
+
+    if (raw) {
+
+      const parsed = JSON.parse(raw)
+
+      if (Array.isArray(parsed)) {
+
+        favoriteKeys.value =
+          parsed.filter(key => typeof key === 'string')
+
+      }
+
+    }
+
+  } catch (error) {
+
+    favoriteKeys.value = []
+
+  }
+
   syncActiveGroup()
 
   updateIndicator()
 
 
   /*
-   * 菜单高度变化（展开 / 收起分组）时刷新指示器
+   * 菜单高度变化（展开 / 收起分组、增删收藏）时刷新指示器
    */
   if (typeof ResizeObserver !== 'undefined' && listRef.value) {
 
@@ -1205,6 +1766,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
 
   clearFlyoutTimer()
+
+  cleanupDrag()
 
   if (resizeObserver) {
 
@@ -1278,6 +1841,7 @@ watch(isCollapsed, () => {
   overflow: hidden;
   transition: width .28s cubic-bezier(.4, 0, .2, 1);
   z-index: 20;
+  will-change: width;
 }
 
 .sidebar-nav.resizing {
@@ -1289,12 +1853,18 @@ watch(isCollapsed, () => {
   user-select: none;
 }
 
+:global(body.sidebar-item-dragging) {
+  cursor: grabbing;
+  user-select: none;
+}
+
 
 /* =========================================================
    Logo
 ========================================================= */
 
 .sidebar-logo {
+  position: relative;
   min-height: 76px;
   padding: 14px 16px;
   box-sizing: border-box;
@@ -1318,7 +1888,7 @@ watch(isCollapsed, () => {
 
 .logo-text {
   min-width: 0;
-  max-width: 190px;
+  max-width: 170px;
   overflow: hidden;
   white-space: nowrap;
   opacity: 1;
@@ -1336,12 +1906,38 @@ watch(isCollapsed, () => {
   font-size: 17px;
   font-weight: 700;
   letter-spacing: .3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .logo-subtitle {
   margin-top: 3px;
   font-size: 12px;
   color: #aeb8c4;
+}
+
+.collapse-icon-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .08);
+  color: #c6d1de;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+
+.collapse-icon-btn:hover {
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
 }
 
 
@@ -1380,6 +1976,98 @@ watch(isCollapsed, () => {
 
 
 /* =========================================================
+   收藏区
+========================================================= */
+
+.favorites-section {
+  margin: 0 8px 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px dashed rgba(255, 255, 255, .16);
+  transition:
+    border-color .2s ease,
+    background .2s ease,
+    box-shadow .2s ease;
+}
+
+.favorites-section.drop-active {
+  border-color: #409eff;
+  background: rgba(64, 158, 255, .18);
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, .22) inset;
+}
+
+.favorites-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 6px;
+  font-size: 12px;
+  letter-spacing: .5px;
+  color: #9fb0c4;
+}
+
+.favorites-icon {
+  color: #f7ba2a;
+  font-size: 14px;
+}
+
+.favorites-count {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  font-size: 11px;
+  line-height: 18px;
+  color: #c6d1de;
+}
+
+.favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.favorites-empty {
+  padding: 10px 6px;
+  border: 1px dashed rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #7e8da0;
+}
+
+.favorites-section .nav-item {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.fav-remove {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: #9fb0c4;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity .15s ease, color .15s ease;
+}
+
+.nav-fav-item:hover .fav-remove {
+  opacity: 1;
+}
+
+.fav-remove:hover {
+  color: #f56c6c;
+}
+
+.sidebar-nav.collapsed .favorites-section {
+  display: none;
+}
+
+
+/* =========================================================
    滑动式选中指示器
 ========================================================= */
 
@@ -1410,7 +2098,7 @@ watch(isCollapsed, () => {
 }
 
 .nav-entry.dragging {
-  opacity: .4;
+  opacity: .35;
 }
 
 .nav-item {
@@ -1418,11 +2106,11 @@ watch(isCollapsed, () => {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: calc(100% - 16px);
   height: 48px;
   margin: 3px 8px;
-  padding: 0 14px;
+  padding: 0 12px;
   box-sizing: border-box;
   border: none;
   border-radius: 10px;
@@ -1431,6 +2119,7 @@ watch(isCollapsed, () => {
   font-size: 15px;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background .18s ease,
     color .18s ease,
@@ -1475,6 +2164,59 @@ watch(isCollapsed, () => {
 
 
 /* =========================================================
+   星标收藏按钮 / 拖拽手柄
+========================================================= */
+
+.fav-toggle {
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: rgba(255, 255, 255, .35);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity .15s ease, color .15s ease;
+}
+
+.nav-entry:hover .fav-toggle,
+.fav-toggle.is-fav {
+  opacity: 1;
+}
+
+.fav-toggle.is-fav {
+  color: #f7ba2a;
+}
+
+.fav-toggle:hover {
+  color: #f7ba2a;
+}
+
+.drag-handle {
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: rgba(255, 255, 255, .4);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity .18s ease, color .18s ease;
+}
+
+.nav-entry:hover .drag-handle {
+  opacity: 1;
+}
+
+.drag-handle:hover {
+  color: rgba(255, 255, 255, .85);
+}
+
+.nav-entry:active .drag-handle {
+  cursor: grabbing;
+}
+
+.nav-drag-move {
+  transition: transform .22s cubic-bezier(.4, 0, .2, 1);
+}
+
+
+/* =========================================================
    收起状态：文字退场、图标对齐
 ========================================================= */
 
@@ -1500,7 +2242,8 @@ watch(isCollapsed, () => {
 }
 
 .sidebar-nav.collapsed .nav-arrow,
-.sidebar-nav.collapsed .drag-handle {
+.sidebar-nav.collapsed .drag-handle,
+.sidebar-nav.collapsed .fav-toggle {
   display: none;
 }
 
@@ -1510,7 +2253,7 @@ watch(isCollapsed, () => {
 
 
 /* =========================================================
-   分组箭头 / 子公司展开
+   分组箭头 / 子项展开
 ========================================================= */
 
 .nav-arrow {
@@ -1546,7 +2289,7 @@ watch(isCollapsed, () => {
   height: 42px;
   margin-top: 2px;
   margin-bottom: 2px;
-  padding-left: 32px;
+  padding-left: 30px;
   font-size: 14px;
   opacity: 0;
   transform: translateY(-8px);
@@ -1561,36 +2304,6 @@ watch(isCollapsed, () => {
 .nav-children.open .nav-sub-item {
   opacity: 1;
   transform: translateY(0);
-}
-
-
-/* =========================================================
-   拖拽排序（FLIP 让位动画）
-========================================================= */
-
-.drag-handle {
-  flex: 0 0 auto;
-  font-size: 14px;
-  color: rgba(255, 255, 255, .4);
-  opacity: 0;
-  cursor: grab;
-  transition: opacity .18s ease, color .18s ease;
-}
-
-.nav-entry:hover .drag-handle {
-  opacity: 1;
-}
-
-.drag-handle:hover {
-  color: rgba(255, 255, 255, .85);
-}
-
-.nav-entry:active .drag-handle {
-  cursor: grabbing;
-}
-
-.nav-drag-move {
-  transition: transform .22s cubic-bezier(.4, 0, .2, 1);
 }
 
 
@@ -1733,6 +2446,27 @@ watch(isCollapsed, () => {
 .flyout-leave-to {
   opacity: 0;
   transform: translateX(-6px);
+}
+
+
+/* =========================================================
+   拖拽影子
+========================================================= */
+
+.drag-ghost {
+  position: fixed;
+  z-index: 5000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
+  pointer-events: none;
+  transform: translate(14px, 14px);
+  white-space: nowrap;
 }
 
 
